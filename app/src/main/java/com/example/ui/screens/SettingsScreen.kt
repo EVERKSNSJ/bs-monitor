@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -63,6 +64,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
@@ -552,22 +554,25 @@ fun SettingsScreen(
                             onClick = onOpenNotificationChannelSettings,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("open_notif_settings_button"),
                             shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                         ) {
                             Text(
                                 text = stringResource(R.string.action_open_notif_settings),
                                 style = MaterialTheme.typography.labelLarge,
+                                textAlign = TextAlign.Center,
                             )
                         }
                         OutlinedButton(
                             onClick = onOpenBatterySettings,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("open_battery_settings_button"),
                             shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.BatterySaver,
@@ -578,6 +583,7 @@ fun SettingsScreen(
                             Text(
                                 text = stringResource(R.string.action_open_battery_settings),
                                 style = MaterialTheme.typography.labelLarge,
+                                textAlign = TextAlign.Center,
                             )
                         }
                     }
@@ -622,10 +628,9 @@ fun SettingsScreen(
                     icon = Icons.Rounded.SystemUpdate,
                     title = stringResource(R.string.settings_updates_section),
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
                             text = "${stringResource(R.string.update_current_version_label)}: v${BuildConfig.VERSION_NAME}",
@@ -634,7 +639,7 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "${GitHubUpdateChecker.REPO_OWNER}/${GitHubUpdateChecker.REPO_NAME}",
+                            text = "github.com/${GitHubUpdateChecker.REPO_OWNER}/${GitHubUpdateChecker.REPO_NAME}",
                             style = MaterialTheme.typography.labelSmall,
                             fontFamily = JetBrainsMonoFontFamily,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

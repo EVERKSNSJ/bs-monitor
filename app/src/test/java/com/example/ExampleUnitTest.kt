@@ -93,5 +93,24 @@ class ExampleUnitTest {
         )
         assertFalse(GitHubUpdateChecker.isSafeGitHubUrl("http://evil.example.com/app.apk"))
         assertFalse(GitHubUpdateChecker.isSafeGitHubUrl("javascript:alert(1)"))
+
+        assertEquals(
+            "v1.0.3",
+            GitHubUpdateChecker.extractTagFromReleaseLocation(
+                "https://github.com/EVERKSNSJ/bs-monitor/releases/tag/v1.0.3"
+            ),
+        )
+        assertEquals(
+            null,
+            GitHubUpdateChecker.extractTagFromReleaseLocation(
+                "https://github.com/EVERKSNSJ/bs-monitor/releases"
+            ),
+        )
+        assertEquals(
+            "https://github.com/EVERKSNSJ/bs-monitor/releases/download/v1.0.3/BS-Monitor-v1.0.3.apk",
+            GitHubUpdateChecker.extractApkDownloadUrlFromHtml(
+                """<a href="/EVERKSNSJ/bs-monitor/releases/download/v1.0.3/BS-Monitor-v1.0.3.apk">apk</a>"""
+            ),
+        )
     }
 }
