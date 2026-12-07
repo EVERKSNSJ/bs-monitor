@@ -1,0 +1,105 @@
+<resources>
+    <string name="app_name">БС Монитор</string>
+
+    <!-- Navigation tabs -->
+    <string name="nav_monitor">Монитор</string>
+    <string name="nav_history">Журнал</string>
+    <string name="nav_settings">Настройки</string>
+
+    <!-- Core Whitelist Status Labels -->
+    <string name="status_whitelist_active">Есть БС</string>
+    <string name="status_no_whitelist">Нет БС</string>
+    <string name="status_internet_down">Нет интернета</string>
+    <string name="status_wifi_standby">Wi-Fi · ожидание</string>
+    <string name="status_no_network">Нет сети</string>
+    <string name="status_checking">Проверка…</string>
+    <string name="status_idle">Монитор остановлен</string>
+
+    <!-- Core Whitelist Status Descriptions -->
+    <string name="desc_whitelist_active">Белые списки активны: ya.ru отвечает, но прямой запрос к внешнему серверу заблокирован.</string>
+    <string name="desc_no_whitelist">Белые списки сняты: прямой доступ к внешнему серверу открыт без VPN.</string>
+    <string name="desc_internet_down">Интернет полностью отключён: не отвечают ни внешний сервер, ни базовый ya.ru.</string>
+    <string name="desc_wifi_standby">Подключен Wi-Fi. Проверка белых списков возобновится автоматически на мобильной сети.</string>
+    <string name="desc_no_network">Нет активного подключения к сети.</string>
+    <string name="desc_checking">Параллельная прямая проверка внешнего и базового серверов…</string>
+    <string name="desc_idle">Запустите фоновый мониторинг для ежеминутной проверки и беззвучных уведомлений.</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_name">Статус белых списков (беззвучно)</string>
+    <string name="notif_channel_desc">Ежеминутное беззвучное обновление статуса «Есть БС» / «Нет БС» без звука и вибрации.</string>
+    <string name="notif_action_check_now">Проверить сейчас</string>
+    <string name="notif_action_stop">Остановить</string>
+    <string name="notif_starting_title">БС Монитор запущен</string>
+    <string name="notif_starting_text">Выполняется первичная проверка…</string>
+
+    <!-- Actions -->
+    <string name="action_start_monitoring">Запустить мониторинг</string>
+    <string name="action_stop_monitoring">Остановить мониторинг</string>
+    <string name="action_check_now">Проверить сейчас</string>
+    <string name="action_clear_history">Очистить журнал</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_confirm_clear">Очистить</string>
+    <string name="action_grant_notification">Разрешить уведомления</string>
+    <string name="action_open_notif_settings">Настройки канала</string>
+    <string name="action_open_battery_settings">Батарея и фон</string>
+
+    <!-- Monitor Screen Labels -->
+    <string name="label_network_mobile">Мобильный интернет</string>
+    <string name="label_network_wifi">Wi-Fi</string>
+    <string name="label_network_ethernet">Ethernet</string>
+    <string name="label_network_none">Нет сети</string>
+    <string name="label_vpn_direct">Напрямую (без VPN)</string>
+    <string name="label_vpn_warning">Обнаружен VPN · исключите это приложение</string>
+    <string name="label_target_host">Внешний узел</string>
+    <string name="label_baseline_host">Базовый узел</string>
+    <string name="label_dual_probe_title">Параллельный пинг</string>
+    <string name="label_probe_ok">Доступен</string>
+    <string name="label_probe_fail">Недоступен</string>
+    <string name="label_probe_waiting">Ожидание</string>
+    <string name="label_latency">Задержка</string>
+    <string name="label_next_check">След. проверка</string>
+    <string name="label_last_update">Обновлено</string>
+    <string name="label_silent_preview_title">Беззвучное уведомление</string>
+    <string name="label_silent_preview_badge">ВСЕГДА БЕЗ ЗВУКА</string>
+    <string name="label_recent_timeline">История последних проверок</string>
+    <string name="label_no_timeline_yet">Здесь появится лента проверок после первого запуска.</string>
+    <string name="label_permission_banner_title">Нужно разрешение на уведомления</string>
+    <string name="label_permission_banner_body">Разрешите отправку уведомлений, чтобы статус «Есть БС» / «Нет БС» обновлялся в шторке каждую минуту без звука.</string>
+    <string name="label_vpn_banner_title">Приложение идёт через VPN</string>
+    <string name="label_vpn_banner_body">Включите раздельное туннелирование в вашем VPN-клиенте и добавьте «БС Монитор» в исключения, чтобы проверка шла напрямую через сотовую сеть.</string>
+
+    <!-- History Screen -->
+    <string name="history_title">Журнал проверок</string>
+    <string name="filter_all">Все</string>
+    <string name="filter_changes">Смены</string>
+    <string name="filter_active">Есть БС</string>
+    <string name="filter_clear">Нет БС</string>
+    <string name="filter_offline">Нет инета</string>
+    <string name="stat_total_checks">Проверок</string>
+    <string name="stat_clear_share">Без БС</string>
+    <string name="stat_avg_ping">Средний пинг</string>
+    <string name="history_empty_title">Журнал пока пуст</string>
+    <string name="history_empty_body">Нажмите «Проверить сейчас» или запустите ежеминутный мониторинг, чтобы отслеживать момент снятия белых списков.</string>
+    <string name="clear_dialog_title">Очистить журнал?</string>
+    <string name="clear_dialog_body">Все сохранённые записи проверок будут удалены с устройства.</string>
+    <string name="badge_status_change">Смена статуса</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">Настройки мониторинга</string>
+    <string name="settings_target_section">Внешний сервер (проверка БС)</string>
+    <string name="settings_target_hint">Например: google.com</string>
+    <string name="settings_target_helper">Запрос выполняется напрямую по HTTPS из сокета приложения, без Chrome и сервисов Google.</string>
+    <string name="settings_baseline_section">Базовый сервер (проверка интернета)</string>
+    <string name="settings_baseline_hint">Например: ya.ru</string>
+    <string name="settings_baseline_helper">Пингуется параллельно: если он работает, а внешний нет — «Есть БС». Если не работают оба — «Нет интернета».</string>
+    <string name="settings_save_host">Применить</string>
+    <string name="settings_interval_section">Интервал проверки</string>
+    <string name="settings_timeout_section">Таймаут ожидания</string>
+    <string name="settings_mobile_only_title">Только на мобильном интернете</string>
+    <string name="settings_mobile_only_desc">На Wi-Fi проверка ставится на паузу, чтобы не давать ложный статус «Нет БС».</string>
+    <string name="settings_notifications_section">Беззвучные уведомления и фон</string>
+    <string name="settings_notifications_desc">Канал настроен на минимальный приоритет: без звука, без вибрации и без всплывающих окон. Уведомление просто тихо обновляется каждую минуту.</string>
+    <string name="settings_vpn_guide_title">Как настроить с VPN</string>
+    <string name="settings_vpn_guide_body">1. Откройте ваш VPN-клиент (Amnezia, v2rayNG, Nekobox, Outline и т.п.).\n2. В разделе «Раздельное туннелирование / Приложения» исключите «БС Монитор».\n3. Приложение использует собственный HTTPS-клиент и никогда не делегирует запросы в Chrome или сервисы Google.</string>
+    <string name="settings_error_invalid_host">Введите корректный домен или IP-адрес</string>
+</resources>

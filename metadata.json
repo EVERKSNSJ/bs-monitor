@@ -1,0 +1,6 @@
+{
+  "name": "БС Монитор",
+  "description": "Фоновый мониторинг белых списков на мобильном интернете с ежеминутной прямой проверкой и беззвучными уведомлениями.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
