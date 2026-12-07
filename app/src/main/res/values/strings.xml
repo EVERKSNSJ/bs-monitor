@@ -98,8 +98,27 @@
     <string name="settings_mobile_only_title">Только на мобильном интернете</string>
     <string name="settings_mobile_only_desc">На Wi-Fi проверка ставится на паузу, чтобы не давать ложный статус «Нет БС».</string>
     <string name="settings_notifications_section">Беззвучные уведомления и фон</string>
-    <string name="settings_notifications_desc">Канал настроен на минимальный приоритет: без звука, без вибрации и без всплывающих окон. Уведомление просто тихо обновляется каждую минуту.</string>
+    <string name="settings_notifications_desc">Канал без звука и вибрации, уведомление закреплено в шторке и не смахивается во время работы мониторинга.</string>
     <string name="settings_vpn_guide_title">Как настроить с VPN</string>
     <string name="settings_vpn_guide_body">1. Откройте ваш VPN-клиент (Amnezia, v2rayNG, Nekobox, Outline и т.п.).\n2. В разделе «Раздельное туннелирование / Приложения» исключите «БС Монитор».\n3. Приложение использует собственный HTTPS-клиент и никогда не делегирует запросы в Chrome или сервисы Google.</string>
     <string name="settings_error_invalid_host">Введите корректный домен или IP-адрес</string>
+
+    <!-- Quick Settings, Boot, Logging & Themes -->
+    <string name="qs_tile_off">Выкл</string>
+    <string name="settings_theme_section">Тема оформления</string>
+    <string name="theme_navy">Синяя</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="theme_amoled">AMOLED</string>
+    <string name="theme_light">Светлая</string>
+    <string name="settings_system_section">Автозапуск, шторка и логи</string>
+    <string name="settings_autostart_title">Автозапуск при включении телефона</string>
+    <string name="settings_autostart_desc">Мониторинг автоматически запустится в фоне сразу после перезагрузки устройства.</string>
+    <string name="settings_logging_title">Ведение журнала проверок</string>
+    <string name="settings_logging_desc">Сохранять историю всех проверок на устройстве. Отключите, если нужны только живые уведомления.</string>
+    <string name="settings_qs_tile_title">Иконка в шторке быстрых настроек</string>
+    <string name="settings_qs_tile_desc">Добавьте плитку «БС Монитор» рядом с Wi-Fi, чтобы включать и выключать мониторинг в одно касание.</string>
+    <string name="action_add_qs_tile">Добавить плитку в шторку</string>
+    <string name="qs_tile_added_hint">Плитка добавлена в шторку быстрых настроек</string>
+    <string name="qs_tile_manual_hint">Откройте шторку, нажмите редактировать (карандаш) и перетащите плитку «БС Монитор».</string>
+    <string name="history_logging_disabled_banner">Запись логов отключена в настройках. Новые проверки сейчас не сохраняются.</string>
 </resources>

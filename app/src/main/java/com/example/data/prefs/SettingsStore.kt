@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.data.model.AppTheme
 import com.example.data.model.MonitorSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -24,6 +25,9 @@ class SettingsStore(private val context: Context) {
         val INTERVAL_SECONDS = intPreferencesKey("interval_seconds")
         val TIMEOUT_SECONDS = intPreferencesKey("timeout_seconds")
         val MOBILE_ONLY = booleanPreferencesKey("mobile_only")
+        val AUTO_START_ON_BOOT = booleanPreferencesKey("auto_start_on_boot")
+        val LOGGING_ENABLED = booleanPreferencesKey("logging_enabled")
+        val APP_THEME = stringPreferencesKey("app_theme")
     }
 
     val settingsFlow: Flow<MonitorSettings> = context.monitorDataStore.data.map { prefs ->
@@ -33,6 +37,9 @@ class SettingsStore(private val context: Context) {
             intervalSeconds = prefs[Keys.INTERVAL_SECONDS] ?: MonitorSettings.DEFAULT_INTERVAL_SECONDS,
             timeoutSeconds = prefs[Keys.TIMEOUT_SECONDS] ?: MonitorSettings.DEFAULT_TIMEOUT_SECONDS,
             mobileOnly = prefs[Keys.MOBILE_ONLY] ?: true,
+            autoStartOnBoot = prefs[Keys.AUTO_START_ON_BOOT] ?: false,
+            loggingEnabled = prefs[Keys.LOGGING_ENABLED] ?: true,
+            appTheme = AppTheme.fromStored(prefs[Keys.APP_THEME]),
         )
     }
 
@@ -62,5 +69,17 @@ class SettingsStore(private val context: Context) {
 
     suspend fun updateMobileOnly(enabled: Boolean) {
         context.monitorDataStore.edit { it[Keys.MOBILE_ONLY] = enabled }
+    }
+
+    suspend fun updateAutoStartOnBoot(enabled: Boolean) {
+        context.monitorDataStore.edit { it[Keys.AUTO_START_ON_BOOT] = enabled }
+    }
+
+    suspend fun updateLoggingEnabled(enabled: Boolean) {
+        context.monitorDataStore.edit { it[Keys.LOGGING_ENABLED] = enabled }
+    }
+
+    suspend fun updateAppTheme(theme: AppTheme) {
+        context.monitorDataStore.edit { it[Keys.APP_THEME] = theme.name }
     }
 }

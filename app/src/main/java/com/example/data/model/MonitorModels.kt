@@ -50,12 +50,30 @@ data class ProbeResult(
     val timestampMs: Long = System.currentTimeMillis(),
 )
 
+enum class AppTheme {
+    NAVY,
+    DARK,
+    AMOLED,
+    LIGHT;
+
+    val isLight: Boolean
+        get() = this == LIGHT
+
+    companion object {
+        fun fromStored(value: String?): AppTheme =
+            entries.firstOrNull { it.name == value } ?: NAVY
+    }
+}
+
 data class MonitorSettings(
     val targetHost: String = DEFAULT_HOST,
     val baselineHost: String = DEFAULT_BASELINE_HOST,
     val intervalSeconds: Int = DEFAULT_INTERVAL_SECONDS,
     val timeoutSeconds: Int = DEFAULT_TIMEOUT_SECONDS,
     val mobileOnly: Boolean = true,
+    val autoStartOnBoot: Boolean = false,
+    val loggingEnabled: Boolean = true,
+    val appTheme: AppTheme = AppTheme.NAVY,
 ) {
     companion object {
         const val DEFAULT_HOST = "google.com"

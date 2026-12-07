@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.data.model.AppTheme
 import com.example.data.model.MonitorSettings
 import com.example.data.model.WhitelistStatus
 import com.example.network.DirectProbeEngine
@@ -56,5 +57,22 @@ class ExampleUnitTest {
             WhitelistStatus.INTERNET_DOWN,
             DirectProbeEngine.classifyDualProbe(targetReachable = false, baselineReachable = false),
         )
+    }
+
+    @Test
+    fun defaultSettingsAndThemeParsing() {
+        val defaults = MonitorSettings()
+        assertEquals(AppTheme.NAVY, defaults.appTheme)
+        assertTrue(defaults.loggingEnabled)
+        assertFalse(defaults.autoStartOnBoot)
+
+        assertEquals(AppTheme.NAVY, AppTheme.fromStored(null))
+        assertEquals(AppTheme.NAVY, AppTheme.fromStored("UNKNOWN"))
+        assertEquals(AppTheme.DARK, AppTheme.fromStored("DARK"))
+        assertEquals(AppTheme.AMOLED, AppTheme.fromStored("AMOLED"))
+        assertEquals(AppTheme.LIGHT, AppTheme.fromStored("LIGHT"))
+        assertTrue(AppTheme.LIGHT.isLight)
+        assertFalse(AppTheme.NAVY.isLight)
+        assertFalse(AppTheme.AMOLED.isLight)
     }
 }

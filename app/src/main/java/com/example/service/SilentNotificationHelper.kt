@@ -43,12 +43,14 @@ class SilentNotificationHelper(private val context: Context) {
 
     fun buildStartingNotification(): Notification {
         ensureSilentChannel()
-        return baseSilentBuilder(
-            smallIcon = R.drawable.ic_notif_standby,
-            title = context.getString(R.string.notif_starting_title),
-            text = context.getString(R.string.notif_starting_text),
-            timestampMs = System.currentTimeMillis(),
-        ).build()
+        return finalizeNonDismissible(
+            baseSilentBuilder(
+                smallIcon = R.drawable.ic_notif_standby,
+                title = context.getString(R.string.notif_starting_title),
+                text = context.getString(R.string.notif_starting_text),
+                timestampMs = System.currentTimeMillis(),
+            ).build()
+        )
     }
 
     fun buildStatusNotification(result: ProbeResult): Notification {
@@ -83,16 +85,29 @@ class SilentNotificationHelper(private val context: Context) {
             add(timeText)
         }
 
-        return baseSilentBuilder(
-            smallIcon = icon,
-            title = title,
-            text = bodyParts.joinToString(" · "),
-            timestampMs = result.timestampMs,
-        ).build()
+        return finalizeNonDismissible(
+            baseSilentBuilder(
+                smallIcon = icon,
+                title = title,
+                text = bodyParts.joinToString(" · "),
+                timestampMs = result.timestampMs,
+            ).build()
+        )
     }
 
     fun postSilentUpdate(result: ProbeResult) {
         notificationManager.notify(NOTIFICATION_ID, buildStatusNotification(result))
+    }
+
+    fun postStartingNotification() {
+        notificationManager.notify(NOTIFICATION_ID, buildStartingNotification())
+    }
+
+    private fun finalizeNonDismissible(notification: Notification): Notification {
+        notification.flags = notification.flags or
+            Notification.FLAG_ONGOING_EVENT or
+            Notification.FLAG_NO_CLEAR
+        return notification
     }
 
     private fun baseSilentBuilder(
@@ -131,13 +146,25 @@ class SilentNotificationHelper(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+        val repostIntent = Intent(context, MonitoringService::class.java).apply {
+            action = MonitoringService.ACTION_REPOST_NOTIFICATION
+        }
+        val repostPendingIntent = PendingIntent.getService(
+            context,
+            3,
+            repostIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
         return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(smallIcon)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(openAppPendingIntent)
+            .setDeleteIntent(repostPendingIntent)
             .setOngoing(true)
+            .setAutoCancel(false)
             .setSilent(true)
             .setOnlyAlertOnce(true)
             .setSound(null)

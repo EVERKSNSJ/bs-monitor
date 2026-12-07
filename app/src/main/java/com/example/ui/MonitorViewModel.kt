@@ -12,6 +12,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.BsMonitorApplication
 import com.example.data.MonitorRepository
 import com.example.data.local.CheckLogEntity
+import com.example.data.model.AppTheme
 import com.example.data.model.MonitorLiveState
 import com.example.data.model.MonitorSettings
 import com.example.network.DirectProbeEngine
@@ -122,6 +123,24 @@ class MonitorViewModel(
             if (liveState.value.isServiceRunning) {
                 MonitoringService.checkNow(getApplication())
             }
+        }
+    }
+
+    fun updateAutoStartOnBoot(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.updateAutoStartOnBoot(enabled)
+        }
+    }
+
+    fun updateLoggingEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.updateLoggingEnabled(enabled)
+        }
+    }
+
+    fun updateAppTheme(theme: AppTheme) {
+        viewModelScope.launch {
+            repository.updateAppTheme(theme)
         }
     }
 

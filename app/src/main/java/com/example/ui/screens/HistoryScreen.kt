@@ -69,6 +69,7 @@ enum class HistoryFilter {
 @Composable
 fun HistoryScreen(
     logs: List<CheckLogEntity>,
+    loggingEnabled: Boolean,
     onClearHistory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -170,6 +171,24 @@ fun HistoryScreen(
             }
 
             Spacer(modifier = Modifier.height(10.dp))
+
+            if (!loggingEnabled) {
+                val telemetry = LocalTelemetryColors.current
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    color = telemetry.vpnWarnContainer,
+                    border = BorderStroke(1.dp, telemetry.vpnWarn.copy(alpha = 0.4f)),
+                ) {
+                    Text(
+                        text = stringResource(R.string.history_logging_disabled_banner),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = telemetry.vpnWarn,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
 
             // Summary Stats
             Row(

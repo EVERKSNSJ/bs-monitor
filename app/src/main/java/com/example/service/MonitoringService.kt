@@ -73,6 +73,17 @@ class MonitoringService : Service() {
                 stopMonitoring()
                 return START_NOT_STICKY
             }
+            ACTION_REPOST_NOTIFICATION -> {
+                if (monitoringJob?.isActive == true) {
+                    val lastResult = repository.liveState.value.lastResult
+                    if (lastResult != null) {
+                        notificationHelper.postSilentUpdate(lastResult)
+                    } else {
+                        notificationHelper.postStartingNotification()
+                    }
+                }
+                return START_STICKY
+            }
             ACTION_CHECK_NOW -> {
                 if (monitoringJob?.isActive == true) {
                     wakeTrigger.trySend(Unit)
@@ -109,6 +120,7 @@ class MonitoringService : Service() {
         )
 
         repository.setServiceRunning(true)
+        BsMonitorTileService.requestTileSync(this)
 
         if (!networkCallbackRegistered) {
             networkInspector.registerNetworkCallback(networkCallback)
@@ -146,6 +158,7 @@ class MonitoringService : Service() {
             repository.recordProbeResult(result)
             repository.updateNetworkSnapshot(networkInspector.currentSnapshot())
             notificationHelper.postSilentUpdate(result)
+            BsMonitorTileService.requestTileSync(this)
         }
     }
 
@@ -169,6 +182,7 @@ class MonitoringService : Service() {
             networkCallbackRegistered = false
         }
         repository.setServiceRunning(false)
+        BsMonitorTileService.requestTileSync(this)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -179,6 +193,7 @@ class MonitoringService : Service() {
             networkCallbackRegistered = false
         }
         repository.setServiceRunning(false)
+        BsMonitorTileService.requestTileSync(this)
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -189,6 +204,7 @@ class MonitoringService : Service() {
         const val ACTION_START = "com.example.action.START_MONITORING"
         const val ACTION_STOP = "com.example.action.STOP_MONITORING"
         const val ACTION_CHECK_NOW = "com.example.action.CHECK_NOW"
+        const val ACTION_REPOST_NOTIFICATION = "com.example.action.REPOST_NOTIFICATION"
 
         fun start(context: Context) {
             val intent = Intent(context, MonitoringService::class.java).apply {

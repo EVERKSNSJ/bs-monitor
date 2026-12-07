@@ -1,11 +1,15 @@
 package com.example.ui
 
 import android.Manifest
+import android.app.StatusBarManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,6 +62,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.R
+import com.example.service.BsMonitorTileService
 import com.example.service.SilentNotificationHelper
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.MonitorScreen
@@ -227,6 +232,7 @@ fun BsMonitorApp(
 
                         AppTab.HISTORY -> HistoryScreen(
                             logs = recentLogs,
+                            loggingEnabled = settings.loggingEnabled,
                             onClearHistory = viewModel::clearHistory,
                         )
 
@@ -238,6 +244,10 @@ fun BsMonitorApp(
                             onUpdateInterval = viewModel::updateIntervalSeconds,
                             onUpdateTimeout = viewModel::updateTimeoutSeconds,
                             onUpdateMobileOnly = viewModel::updateMobileOnly,
+                            onUpdateAutoStartOnBoot = viewModel::updateAutoStartOnBoot,
+                            onUpdateLoggingEnabled = viewModel::updateLoggingEnabled,
+                            onUpdateAppTheme = viewModel::updateAppTheme,
+                            onAddQuickSettingsTile = { requestAddQuickSettingsTile(context) },
                             onOpenNotificationChannelSettings = { openNotificationChannelSettings(context) },
                             onOpenBatterySettings = { openBatteryOptimizationSettings(context) },
                         )
@@ -280,4 +290,36 @@ private fun openBatteryOptimizationSettings(context: Context) {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     runCatching { context.startActivity(intent) }
+}
+
+private fun requestAddQuickSettingsTile(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val statusBarManager = context.getSystemService(StatusBarManager::class.java)
+        if (statusBarManager != null) {
+            runCatching {
+                statusBarManager.requestAddTileService(
+                    ComponentName(context, BsMonitorTileService::class.java),
+                    context.getString(R.string.app_name),
+                    Icon.createWithResource(context, R.drawable.ic_qs_tile),
+                    context.mainExecutor,
+                ) { resultCode ->
+                    if (resultCode == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ||
+                        resultCode == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED
+                    ) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.qs_tile_added_hint),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }
+                return
+            }
+        }
+    }
+    Toast.makeText(
+        context,
+        context.getString(R.string.qs_tile_manual_hint),
+        Toast.LENGTH_LONG,
+    ).show()
 }
