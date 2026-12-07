@@ -98,4 +98,6 @@ class MonitorRepository(
     suspend fun updateAutoStartOnBoot(enabled: Boolean) = settingsStore.updateAutoStartOnBoot(enabled)
     suspend fun updateLoggingEnabled(enabled: Boolean) = settingsStore.updateLoggingEnabled(enabled)
     suspend fun updateAppTheme(theme: AppTheme) = settingsStore.updateAppTheme(theme)
+    suspend fun updateAutoCheckUpdates(enabled: Boolean) = settingsStore.updateAutoCheckUpdates(enabled)
+    suspend fun updateSkippedUpdateTag(tag: String?) = settingsStore.updateSkippedUpdateTag(tag)
 }

@@ -4,6 +4,7 @@ import com.example.data.model.AppTheme
 import com.example.data.model.MonitorSettings
 import com.example.data.model.WhitelistStatus
 import com.example.network.DirectProbeEngine
+import com.example.network.GitHubUpdateChecker
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -65,6 +66,7 @@ class ExampleUnitTest {
         assertEquals(AppTheme.NAVY, defaults.appTheme)
         assertTrue(defaults.loggingEnabled)
         assertFalse(defaults.autoStartOnBoot)
+        assertTrue(defaults.autoCheckUpdates)
 
         assertEquals(AppTheme.NAVY, AppTheme.fromStored(null))
         assertEquals(AppTheme.NAVY, AppTheme.fromStored("UNKNOWN"))
@@ -74,5 +76,22 @@ class ExampleUnitTest {
         assertTrue(AppTheme.LIGHT.isLight)
         assertFalse(AppTheme.NAVY.isLight)
         assertFalse(AppTheme.AMOLED.isLight)
+    }
+
+    @Test
+    fun gitHubReleaseVersionComparisonAndUrlValidation() {
+        assertTrue(GitHubUpdateChecker.isRemoteVersionNewer("1.0.0", "v1.0.1"))
+        assertTrue(GitHubUpdateChecker.isRemoteVersionNewer("1.0.2", "v1.0.10"))
+        assertTrue(GitHubUpdateChecker.isRemoteVersionNewer("1.0.9", "v1.1.0"))
+        assertFalse(GitHubUpdateChecker.isRemoteVersionNewer("1.0.5", "v1.0.5"))
+        assertFalse(GitHubUpdateChecker.isRemoteVersionNewer("1.2.0", "v1.0.9"))
+
+        assertTrue(
+            GitHubUpdateChecker.isSafeGitHubUrl(
+                "https://github.com/EVERKSNSJ/bs-monitor/releases/download/v1.0.1/BS-Monitor.apk"
+            )
+        )
+        assertFalse(GitHubUpdateChecker.isSafeGitHubUrl("http://evil.example.com/app.apk"))
+        assertFalse(GitHubUpdateChecker.isSafeGitHubUrl("javascript:alert(1)"))
     }
 }

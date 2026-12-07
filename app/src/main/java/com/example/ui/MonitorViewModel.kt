@@ -6,20 +6,26 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.lifecycle.viewModelScope
 import com.example.BsMonitorApplication
+import com.example.BuildConfig
 import com.example.data.MonitorRepository
 import com.example.data.local.CheckLogEntity
 import com.example.data.model.AppTheme
 import com.example.data.model.MonitorLiveState
 import com.example.data.model.MonitorSettings
+import com.example.data.model.ReleaseUpdateInfo
+import com.example.data.model.UpdateCheckUiState
 import com.example.network.DirectProbeEngine
+import com.example.network.GitHubUpdateChecker
 import com.example.network.NetworkInspector
 import com.example.service.MonitoringService
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -29,6 +35,7 @@ class MonitorViewModel(
     private val repository: MonitorRepository,
     private val probeEngine: DirectProbeEngine,
     private val networkInspector: NetworkInspector,
+    private val updateChecker: GitHubUpdateChecker,
 ) : AndroidViewModel(application) {
 
     val liveState: StateFlow<MonitorLiveState> = repository.liveState
@@ -45,6 +52,14 @@ class MonitorViewModel(
         initialValue = emptyList(),
     )
 
+    private val _updateState = MutableStateFlow<UpdateCheckUiState>(UpdateCheckUiState.Idle)
+    val updateState: StateFlow<UpdateCheckUiState> = _updateState.asStateFlow()
+
+    private val _activeUpdatePrompt = MutableStateFlow<ReleaseUpdateInfo?>(null)
+    val activeUpdatePrompt: StateFlow<ReleaseUpdateInfo?> = _activeUpdatePrompt.asStateFlow()
+
+    private var didAutoCheckUpdates = false
+
     private val uiNetworkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) = refreshNetworkSnapshot()
         override fun onLost(network: Network) = refreshNetworkSnapshot()
@@ -55,6 +70,69 @@ class MonitorViewModel(
     init {
         refreshNetworkSnapshot()
         networkInspector.registerNetworkCallback(uiNetworkCallback)
+        runInitialUpdateCheckIfEnabled()
+    }
+
+    private fun runInitialUpdateCheckIfEnabled() {
+        if (didAutoCheckUpdates) return
+        didAutoCheckUpdates = true
+        viewModelScope.launch {
+            val currentSettings = repository.settingsFlow.first()
+            if (currentSettings.autoCheckUpdates) {
+                checkForUpdates(manual = false)
+            }
+        }
+    }
+
+    fun checkForUpdates(manual: Boolean) {
+        viewModelScope.launch {
+            if (manual) {
+                _updateState.value = UpdateCheckUiState.Checking
+            }
+            val currentSettings = repository.settingsFlow.first()
+            when (val result = updateChecker.fetchLatestRelease()) {
+                is GitHubUpdateChecker.FetchResult.Success -> {
+                    val release = result.release
+                    val isNewer = GitHubUpdateChecker.isRemoteVersionNewer(
+                        currentVersion = BuildConfig.VERSION_NAME,
+                        remoteTag = release.tagName,
+                    )
+                    val skipKey = GitHubUpdateChecker.releaseSkipKey(release)
+                    val isSkipped = currentSettings.skippedUpdateTag == skipKey
+
+                    if (isNewer && (manual || !isSkipped)) {
+                        _updateState.value = UpdateCheckUiState.Available(release)
+                        _activeUpdatePrompt.value = release
+                    } else {
+                        if (manual) {
+                            _updateState.value = UpdateCheckUiState.UpToDate
+                        }
+                    }
+                }
+                GitHubUpdateChecker.FetchResult.NoReleasesYet -> {
+                    if (manual) {
+                        _updateState.value = UpdateCheckUiState.UpToDate
+                    }
+                }
+                is GitHubUpdateChecker.FetchResult.Failure -> {
+                    if (manual) {
+                        _updateState.value = UpdateCheckUiState.Error(result.reason)
+                    }
+                }
+            }
+        }
+    }
+
+    fun skipUpdate(release: ReleaseUpdateInfo) {
+        _activeUpdatePrompt.value = null
+        _updateState.value = UpdateCheckUiState.Idle
+        viewModelScope.launch {
+            repository.updateSkippedUpdateTag(GitHubUpdateChecker.releaseSkipKey(release))
+        }
+    }
+
+    fun dismissUpdatePrompt() {
+        _activeUpdatePrompt.value = null
     }
 
     fun refreshNetworkSnapshot() {
@@ -144,6 +222,12 @@ class MonitorViewModel(
         }
     }
 
+    fun updateAutoCheckUpdates(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.updateAutoCheckUpdates(enabled)
+        }
+    }
+
     fun clearHistory() {
         viewModelScope.launch {
             repository.clearHistory()
@@ -165,6 +249,7 @@ class MonitorViewModel(
                     repository = container.repository,
                     probeEngine = container.probeEngine,
                     networkInspector = container.networkInspector,
+                    updateChecker = container.updateChecker,
                 )
             }
         }

@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VpnLock
 import androidx.compose.material3.Button
@@ -63,9 +64,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.R
 import com.example.data.model.AppTheme
 import com.example.data.model.MonitorSettings
+import com.example.data.model.UpdateCheckUiState
+import com.example.network.GitHubUpdateChecker
 import com.example.ui.theme.AlabasterBackground
 import com.example.ui.theme.AmoledBackground
 import com.example.ui.theme.CharcoalBackground
@@ -88,6 +92,7 @@ private val TIMEOUT_OPTIONS = listOf(3 to "3 с", 5 to "5 с", 8 to "8 с")
 fun SettingsScreen(
     settings: MonitorSettings,
     isVpnActiveForApp: Boolean,
+    updateState: UpdateCheckUiState,
     onUpdateHost: (String) -> Unit,
     onUpdateBaselineHost: (String) -> Unit,
     onUpdateInterval: (Int) -> Unit,
@@ -96,6 +101,8 @@ fun SettingsScreen(
     onUpdateAutoStartOnBoot: (Boolean) -> Unit,
     onUpdateLoggingEnabled: (Boolean) -> Unit,
     onUpdateAppTheme: (AppTheme) -> Unit,
+    onUpdateAutoCheckUpdates: (Boolean) -> Unit,
+    onCheckUpdatesNow: () -> Unit,
     onAddQuickSettingsTile: () -> Unit,
     onOpenNotificationChannelSettings: () -> Unit,
     onOpenBatterySettings: () -> Unit,
@@ -605,6 +612,94 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+
+            // GitHub Releases Updates Section
+            item(key = "github_updates") {
+                val telemetry = LocalTelemetryColors.current
+                SettingsSectionCard(
+                    icon = Icons.Rounded.SystemUpdate,
+                    title = stringResource(R.string.settings_updates_section),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "${stringResource(R.string.update_current_version_label)}: v${BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontFamily = JetBrainsMonoFontFamily,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "${GitHubUpdateChecker.REPO_OWNER}/${GitHubUpdateChecker.REPO_NAME}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = JetBrainsMonoFontFamily,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_autoupdate_title),
+                        description = stringResource(R.string.settings_autoupdate_desc),
+                        checked = settings.autoCheckUpdates,
+                        onCheckedChange = onUpdateAutoCheckUpdates,
+                        switchTag = "autoupdate_switch",
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    FilledTonalButton(
+                        onClick = onCheckUpdatesNow,
+                        enabled = updateState !is UpdateCheckUiState.Checking,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("check_updates_button"),
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SystemUpdate,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (updateState is UpdateCheckUiState.Checking) {
+                                stringResource(R.string.update_status_checking)
+                            } else {
+                                stringResource(R.string.action_check_updates)
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+
+                    when (updateState) {
+                        is UpdateCheckUiState.UpToDate -> {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(R.string.update_status_up_to_date),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = telemetry.signalClear,
+                            )
+                        }
+                        is UpdateCheckUiState.Error -> {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "${stringResource(R.string.update_status_error)}: ${updateState.message}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = telemetry.signalOffline,
+                            )
+                        }
+                        else -> Unit
+                    }
                 }
             }
 

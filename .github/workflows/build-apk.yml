@@ -49,31 +49,35 @@ jobs:
           gradle-version: 9.3.1
 
       - name: Build Debug APK
+        env:
+          APP_VERSION_CODE: ${{ github.run_number }}
+          APP_VERSION_NAME: 1.0.${{ github.run_number }}
         run: |
+          GRADLE_ARGS=":app:assembleDebug --no-daemon -PappVersionCode=$APP_VERSION_CODE -PappVersionName=$APP_VERSION_NAME"
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            ./gradlew :app:assembleDebug --no-daemon
+            ./gradlew $GRADLE_ARGS
           else
-            gradle :app:assembleDebug --no-daemon
+            gradle $GRADLE_ARGS
           fi
 
       - name: Prepare APK filename
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk BS-Monitor.apk
+          cp app/build/outputs/apk/debug/app-debug.apk BS-Monitor-v1.0.${{ github.run_number }}.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BS-Monitor-APK
-          path: BS-Monitor.apk
+          name: BS-Monitor-APK-v1.0.${{ github.run_number }}
+          path: BS-Monitor-v1.0.${{ github.run_number }}.apk
           retention-days: 30
 
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
-          name: "БС Монитор (последняя сборка)"
-          body: "Автоматически собранный APK из коммита `${{ github.sha }}`."
+          tag_name: v1.0.${{ github.run_number }}
+          name: "БС Монитор v1.0.${{ github.run_number }}"
+          body: "Автоматическая сборка APK из коммита `${{ github.sha }}`."
           prerelease: false
           make_latest: true
-          files: BS-Monitor.apk
+          files: BS-Monitor-v1.0.${{ github.run_number }}.apk

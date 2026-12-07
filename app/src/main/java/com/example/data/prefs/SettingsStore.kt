@@ -28,6 +28,8 @@ class SettingsStore(private val context: Context) {
         val AUTO_START_ON_BOOT = booleanPreferencesKey("auto_start_on_boot")
         val LOGGING_ENABLED = booleanPreferencesKey("logging_enabled")
         val APP_THEME = stringPreferencesKey("app_theme")
+        val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
+        val SKIPPED_UPDATE_TAG = stringPreferencesKey("skipped_update_tag")
     }
 
     val settingsFlow: Flow<MonitorSettings> = context.monitorDataStore.data.map { prefs ->
@@ -40,6 +42,8 @@ class SettingsStore(private val context: Context) {
             autoStartOnBoot = prefs[Keys.AUTO_START_ON_BOOT] ?: false,
             loggingEnabled = prefs[Keys.LOGGING_ENABLED] ?: true,
             appTheme = AppTheme.fromStored(prefs[Keys.APP_THEME]),
+            autoCheckUpdates = prefs[Keys.AUTO_CHECK_UPDATES] ?: true,
+            skippedUpdateTag = prefs[Keys.SKIPPED_UPDATE_TAG],
         )
     }
 
@@ -81,5 +85,19 @@ class SettingsStore(private val context: Context) {
 
     suspend fun updateAppTheme(theme: AppTheme) {
         context.monitorDataStore.edit { it[Keys.APP_THEME] = theme.name }
+    }
+
+    suspend fun updateAutoCheckUpdates(enabled: Boolean) {
+        context.monitorDataStore.edit { it[Keys.AUTO_CHECK_UPDATES] = enabled }
+    }
+
+    suspend fun updateSkippedUpdateTag(tag: String?) {
+        context.monitorDataStore.edit { prefs ->
+            if (tag.isNullOrBlank()) {
+                prefs.remove(Keys.SKIPPED_UPDATE_TAG)
+            } else {
+                prefs[Keys.SKIPPED_UPDATE_TAG] = tag
+            }
+        }
     }
 }

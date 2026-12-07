@@ -65,6 +65,27 @@ enum class AppTheme {
     }
 }
 
+data class ReleaseUpdateInfo(
+    val tagName: String,
+    val versionName: String,
+    val releaseTitle: String,
+    val changelog: String,
+    val apkDownloadUrl: String?,
+    val releasePageUrl: String,
+    val publishedAt: String,
+) {
+    val openUrl: String
+        get() = apkDownloadUrl ?: releasePageUrl
+}
+
+sealed interface UpdateCheckUiState {
+    data object Idle : UpdateCheckUiState
+    data object Checking : UpdateCheckUiState
+    data class Available(val release: ReleaseUpdateInfo) : UpdateCheckUiState
+    data object UpToDate : UpdateCheckUiState
+    data class Error(val message: String) : UpdateCheckUiState
+}
+
 data class MonitorSettings(
     val targetHost: String = DEFAULT_HOST,
     val baselineHost: String = DEFAULT_BASELINE_HOST,
@@ -74,6 +95,8 @@ data class MonitorSettings(
     val autoStartOnBoot: Boolean = false,
     val loggingEnabled: Boolean = true,
     val appTheme: AppTheme = AppTheme.NAVY,
+    val autoCheckUpdates: Boolean = true,
+    val skippedUpdateTag: String? = null,
 ) {
     companion object {
         const val DEFAULT_HOST = "google.com"

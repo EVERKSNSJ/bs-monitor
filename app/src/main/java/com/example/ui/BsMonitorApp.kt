@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
@@ -62,8 +63,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.R
+import com.example.network.GitHubUpdateChecker
 import com.example.service.BsMonitorTileService
 import com.example.service.SilentNotificationHelper
+import com.example.ui.components.UpdateAvailableDialog
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.MonitorScreen
 import com.example.ui.screens.SettingsScreen
@@ -90,6 +93,8 @@ fun BsMonitorApp(
     val liveState by viewModel.liveState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val recentLogs by viewModel.recentLogs.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+    val activeUpdatePrompt by viewModel.activeUpdatePrompt.collectAsStateWithLifecycle()
 
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.MONITOR) }
     var hasNotificationPermission by remember {
@@ -239,6 +244,7 @@ fun BsMonitorApp(
                         AppTab.SETTINGS -> SettingsScreen(
                             settings = settings,
                             isVpnActiveForApp = liveState.currentNetwork.isVpnActiveForApp,
+                            updateState = updateState,
                             onUpdateHost = viewModel::updateTargetHost,
                             onUpdateBaselineHost = viewModel::updateBaselineHost,
                             onUpdateInterval = viewModel::updateIntervalSeconds,
@@ -247,6 +253,8 @@ fun BsMonitorApp(
                             onUpdateAutoStartOnBoot = viewModel::updateAutoStartOnBoot,
                             onUpdateLoggingEnabled = viewModel::updateLoggingEnabled,
                             onUpdateAppTheme = viewModel::updateAppTheme,
+                            onUpdateAutoCheckUpdates = viewModel::updateAutoCheckUpdates,
+                            onCheckUpdatesNow = { viewModel.checkForUpdates(manual = true) },
                             onAddQuickSettingsTile = { requestAddQuickSettingsTile(context) },
                             onOpenNotificationChannelSettings = { openNotificationChannelSettings(context) },
                             onOpenBatterySettings = { openBatteryOptimizationSettings(context) },
@@ -254,6 +262,18 @@ fun BsMonitorApp(
                     }
                 }
             }
+        }
+
+        activeUpdatePrompt?.let { release ->
+            UpdateAvailableDialog(
+                release = release,
+                onInstall = {
+                    viewModel.dismissUpdatePrompt()
+                    openReleaseUrl(context, release.openUrl)
+                },
+                onSkip = { viewModel.skipUpdate(release) },
+                onDismiss = viewModel::dismissUpdatePrompt,
+            )
         }
     }
 }
@@ -322,4 +342,16 @@ private fun requestAddQuickSettingsTile(context: Context) {
         context.getString(R.string.qs_tile_manual_hint),
         Toast.LENGTH_LONG,
     ).show()
+}
+
+private fun openReleaseUrl(context: Context, url: String) {
+    val safeUrl = if (GitHubUpdateChecker.isSafeGitHubUrl(url)) {
+        url
+    } else {
+        GitHubUpdateChecker.RELEASES_WEB_URL
+    }
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(safeUrl)).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(intent) }
 }
