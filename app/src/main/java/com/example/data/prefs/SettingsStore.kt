@@ -145,7 +145,9 @@ class SettingsStore(private val context: Context) {
     }
 
     suspend fun updateClashSecret(secret: String) {
-        context.monitorDataStore.edit { it[Keys.CLASH_SECRET] = secret.trim() }
+        context.monitorDataStore.edit {
+            it[Keys.CLASH_SECRET] = ClashMiSettings.sanitizeSecret(secret)
+        }
     }
 
     suspend fun updateClashDebounceCount(count: Int) {

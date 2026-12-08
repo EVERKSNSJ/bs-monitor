@@ -314,12 +314,32 @@ class ExampleUnitTest {
         assertEquals(WifiVpnDisableMode.STOP_SLOT, WifiVpnDisableMode.fromStored("STOP_SLOT"))
         assertEquals(WifiVpnDisableMode.DIRECT_API, WifiVpnDisableMode.fromStored("DIRECT_API"))
         assertEquals(
-            "clashmi://disconnect?background=true",
-            ClashVpnSlotController.buildSchemeUri("clashmi", "disconnect"),
+            "clash://disconnect?background=true",
+            ClashVpnSlotController.buildSchemeUri("clash", "disconnect"),
         )
         assertEquals(
-            "clashmi://connect?background=true",
-            ClashVpnSlotController.buildSchemeUri("clashmi", "connect"),
+            "clash://connect?background=true",
+            ClashVpnSlotController.buildSchemeUri("clash", "connect"),
         )
+    }
+
+    @Test
+    fun clashMiSafeRequestHandlesNonAsciiSecretsAndMalformedUrlsWithoutCrashing() {
+        assertEquals("секрет123", ClashMiSettings.sanitizeSecret("  секрет123\r\n "))
+
+        val cyrillicSecretReq = ClashMiApiClient.buildSafeRequest(
+            url = "http://127.0.0.1:9090/version",
+            secret = "пароль_с_кириллицей\n",
+        )
+        assertEquals(
+            "Bearer пароль_с_кириллицей",
+            cyrillicSecretReq?.header("Authorization"),
+        )
+
+        val invalidUrlReq = ClashMiApiClient.buildSafeRequest(
+            url = "http://not a valid host/version",
+            secret = "abc",
+        )
+        assertNull(invalidUrlReq)
     }
 }

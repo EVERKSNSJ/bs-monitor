@@ -10,6 +10,7 @@ import com.example.data.model.WifiVpnDisableMode
 import com.example.data.prefs.SettingsStore
 import com.example.network.ClashMiApiClient
 import com.example.network.NetworkInspector
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,7 +36,23 @@ class ClashAutoSwitchController(
         _pendingVpnQuickAction.asStateFlow()
 
     suspend fun onProbeResult(result: ProbeResult) {
-        switchMutex.withLock {
+        try {
+            switchMutex.withLock {
+                onProbeResultLocked(result)
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            _runtimeState.update {
+                it.copy(
+                    isSwitching = false,
+                    lastError = t.localizedMessage?.takeIf { msg -> msg.isNotBlank() } ?: t.javaClass.simpleName,
+                )
+            }
+        }
+    }
+
+    private suspend fun onProbeResultLocked(result: ProbeResult) {
             val settings = settingsStore.clashSettingsFlow.first()
             val debounce = settings.debounceCount.coerceIn(
                 ClashMiSettings.MIN_DEBOUNCE,
@@ -173,7 +190,6 @@ class ClashAutoSwitchController(
                     reasonPrefix = reason,
                 )
             }
-        }
     }
 
     suspend fun restoreVpnIfBypassed() {
@@ -342,8 +358,12 @@ class ClashAutoSwitchController(
         settingsStore.updateClashWifiBypassState(bypassed = true)
 
         // Wait briefly to verify whether the Android VPN slot actually shut down
-        delay(1_200L)
-        val stillActive = networkInspector.isAnyVpnSlotActive()
+        var stillActive = true
+        repeat(2) {
+            delay(850L)
+            stillActive = networkInspector.isAnyVpnSlotActive()
+            if (!stillActive) return@repeat
+        }
 
         if (!stillActive) {
             _pendingVpnQuickAction.value = null
@@ -368,7 +388,7 @@ class ClashAutoSwitchController(
                     isSwitching = false,
                     lastSwitchAtMs = System.currentTimeMillis(),
                     lastSwitchSummary = "$reasonPrefix → Запрос отключения ($clientName)",
-                    lastError = "Если слот VPN ещё активен — нажмите «Выкл VPN» в уведомлении или включите URL-схему в $clientName",
+                    lastError = trigger.errorMessage ?: "Слот VPN ещё активен — нажмите «Выкл VPN» в уведомлении или разрешите фон для БС Монитор",
                 )
             }
         }
@@ -417,8 +437,12 @@ class ClashAutoSwitchController(
         settingsStore.updateClashWifiBypassState(bypassed = false)
 
         // Wait briefly for Clash Mi VpnService to bring TUN up
-        delay(1_500L)
-        val isActiveNow = networkInspector.isAnyVpnSlotActive()
+        var isActiveNow = false
+        repeat(2) {
+            delay(900L)
+            isActiveNow = networkInspector.isAnyVpnSlotActive()
+            if (isActiveNow) return@repeat
+        }
         val nextMode = if (settings.rules.isEmpty()) ClashMode.NORMAL else ClashMode.STANDBY
 
         if (isActiveNow) {

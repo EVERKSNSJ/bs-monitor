@@ -2,13 +2,20 @@ package com.example.network
 
 import com.example.data.model.ClashMiSettings
 import com.example.data.model.ClashSelectorGroup
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Headers
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import java.net.ConnectException
+import java.net.Proxy
+import java.net.SocketTimeoutException
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
@@ -19,6 +26,7 @@ class ClashMiApiClient {
         .readTimeout(5, TimeUnit.SECONDS)
         .writeTimeout(5, TimeUnit.SECONDS)
         .callTimeout(5, TimeUnit.SECONDS)
+        .proxy(Proxy.NO_PROXY)
         .followRedirects(false)
         .build()
 
@@ -28,32 +36,34 @@ class ClashMiApiClient {
     }
 
     suspend fun fetchVersion(apiUrl: String, secret: String): ApiResult<String> =
-        withContext(Dispatchers.IO) {
-            val base = ClashMiSettings.sanitizeApiUrl(apiUrl)
-            val request = buildRequest("$base/version", secret).get().build()
-            execute(request) { body ->
-                val version = parseVersionJson(body)
-                if (version != null) {
-                    ApiResult.Success(version)
-                } else {
-                    ApiResult.Failure("Некорректный ответ /version")
-                }
+        executeRequest(
+            apiUrl = apiUrl,
+            path = "/version",
+            secret = secret,
+            method = "GET",
+        ) { body ->
+            val version = parseVersionJson(body)
+            if (version != null) {
+                ApiResult.Success(version)
+            } else {
+                ApiResult.Failure("Некорректный ответ /version")
             }
         }
 
     suspend fun fetchSelectorGroups(
         apiUrl: String,
         secret: String,
-    ): ApiResult<List<ClashSelectorGroup>> = withContext(Dispatchers.IO) {
-        val base = ClashMiSettings.sanitizeApiUrl(apiUrl)
-        val request = buildRequest("$base/proxies", secret).get().build()
-        execute(request) { body ->
-            val groups = parseSelectorGroupsJson(body)
-            if (groups != null) {
-                ApiResult.Success(groups)
-            } else {
-                ApiResult.Failure("Некорректный ответ /proxies")
-            }
+    ): ApiResult<List<ClashSelectorGroup>> = executeRequest(
+        apiUrl = apiUrl,
+        path = "/proxies",
+        secret = secret,
+        method = "GET",
+    ) { body ->
+        val groups = parseSelectorGroupsJson(body)
+        if (groups != null) {
+            ApiResult.Success(groups)
+        } else {
+            ApiResult.Failure("Некорректный ответ /proxies")
         }
     }
 
@@ -62,31 +72,33 @@ class ClashMiApiClient {
         secret: String,
         groupName: String,
         proxyName: String,
-    ): ApiResult<Unit> = withContext(Dispatchers.IO) {
-        val base = ClashMiSettings.sanitizeApiUrl(apiUrl)
+    ): ApiResult<Unit> {
         val encodedGroup = encodePathSegment(groupName)
         val payload = JSONObject().put("name", proxyName).toString()
         val requestBody = payload.toRequestBody(JSON_MEDIA_TYPE)
-        val request = buildRequest("$base/proxies/$encodedGroup", secret)
-            .put(requestBody)
-            .build()
-
-        execute(request) {
+        return executeRequest(
+            apiUrl = apiUrl,
+            path = "/proxies/$encodedGroup",
+            secret = secret,
+            method = "PUT",
+            body = requestBody,
+        ) {
             ApiResult.Success(Unit)
         }
     }
 
     suspend fun fetchCoreMode(apiUrl: String, secret: String): ApiResult<String> =
-        withContext(Dispatchers.IO) {
-            val base = ClashMiSettings.sanitizeApiUrl(apiUrl)
-            val request = buildRequest("$base/configs", secret).get().build()
-            execute(request) { body ->
-                val mode = parseCoreModeJson(body)
-                if (mode != null) {
-                    ApiResult.Success(mode)
-                } else {
-                    ApiResult.Failure("Некорректный ответ /configs")
-                }
+        executeRequest(
+            apiUrl = apiUrl,
+            path = "/configs",
+            secret = secret,
+            method = "GET",
+        ) { body ->
+            val mode = parseCoreModeJson(body)
+            if (mode != null) {
+                ApiResult.Success(mode)
+            } else {
+                ApiResult.Failure("Некорректный ответ /configs")
             }
         }
 
@@ -94,47 +106,49 @@ class ClashMiApiClient {
         apiUrl: String,
         secret: String,
         mode: String,
-    ): ApiResult<Unit> = withContext(Dispatchers.IO) {
-        val base = ClashMiSettings.sanitizeApiUrl(apiUrl)
+    ): ApiResult<Unit> {
         val normalizedMode = mode.trim().lowercase()
         val payload = JSONObject().put("mode", normalizedMode).toString()
         val requestBody = payload.toRequestBody(JSON_MEDIA_TYPE)
-        val request = buildRequest("$base/configs", secret)
-            .patch(requestBody)
-            .build()
-        execute(request) {
+        return executeRequest(
+            apiUrl = apiUrl,
+            path = "/configs",
+            secret = secret,
+            method = "PATCH",
+            body = requestBody,
+        ) {
             ApiResult.Success(Unit)
         }
     }
 
     suspend fun closeAllConnections(apiUrl: String, secret: String): ApiResult<Unit> =
-        withContext(Dispatchers.IO) {
-            val base = ClashMiSettings.sanitizeApiUrl(apiUrl)
-            val request = buildRequest("$base/connections", secret)
-                .delete()
-                .build()
-            execute(request) {
-                ApiResult.Success(Unit)
-            }
+        executeRequest(
+            apiUrl = apiUrl,
+            path = "/connections",
+            secret = secret,
+            method = "DELETE",
+        ) {
+            ApiResult.Success(Unit)
         }
 
-    private fun buildRequest(url: String, secret: String): Request.Builder {
-        return Request.Builder()
-            .url(url)
-            .header("Accept", "application/json")
-            .apply {
-                val trimmedSecret = secret.trim()
-                if (trimmedSecret.isNotEmpty()) {
-                    header("Authorization", "Bearer $trimmedSecret")
-                }
-            }
-    }
-
-    private fun <T> execute(
-        request: Request,
+    private suspend fun <T> executeRequest(
+        apiUrl: String,
+        path: String,
+        secret: String,
+        method: String,
+        body: RequestBody? = null,
         onSuccess: (String) -> ApiResult<T>,
-    ): ApiResult<T> {
-        return try {
+    ): ApiResult<T> = withContext(Dispatchers.IO) {
+        val base = ClashMiSettings.sanitizeApiUrl(apiUrl)
+        val fullUrl = "$base$path"
+        val request = buildSafeRequest(
+            url = fullUrl,
+            secret = secret,
+            method = method,
+            body = body,
+        ) ?: return@withContext ApiResult.Failure("Некорректный API URL или Secret")
+
+        try {
             client.newCall(request).execute().use { response ->
                 val bodyText = response.body?.string().orEmpty()
                 if (response.isSuccessful) {
@@ -148,14 +162,46 @@ class ClashMiApiClient {
                     ApiResult.Failure(hint)
                 }
             }
-        } catch (e: Exception) {
-            val msg = e.localizedMessage?.takeIf { it.isNotBlank() } ?: "Нет связи с контроллером"
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: ConnectException) {
+            ApiResult.Failure("Нет связи с $base (включите External Controller в Clash Mi)")
+        } catch (_: SocketTimeoutException) {
+            ApiResult.Failure("Таймаут ответа от $base")
+        } catch (t: Throwable) {
+            val msg = t.localizedMessage?.takeIf { it.isNotBlank() }
+                ?: t.javaClass.simpleName
             ApiResult.Failure(msg)
         }
     }
 
     companion object {
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+
+        fun buildSafeRequest(
+            url: String,
+            secret: String,
+            method: String = "GET",
+            body: RequestBody? = null,
+        ): Request? {
+            val parsedUrl = url.toHttpUrlOrNull() ?: return null
+            val cleanSecret = ClashMiSettings.sanitizeSecret(secret)
+
+            return runCatching {
+                val headersBuilder = Headers.Builder()
+                    .add("Accept", "application/json")
+                if (cleanSecret.isNotEmpty()) {
+                    // Use addUnsafeNonAscii so UTF-8 / Cyrillic secrets never crash OkHttp's ASCII header check
+                    headersBuilder.addUnsafeNonAscii("Authorization", "Bearer $cleanSecret")
+                }
+
+                Request.Builder()
+                    .url(parsedUrl)
+                    .headers(headersBuilder.build())
+                    .method(method, body)
+                    .build()
+            }.getOrNull()
+        }
 
         fun encodePathSegment(segment: String): String {
             return URLEncoder.encode(segment, "UTF-8").replace("+", "%20")
@@ -186,7 +232,7 @@ class ClashMiApiClient {
                 while (keys.hasNext()) {
                     val key = keys.next()
                     val item = proxiesObj.optJSONObject(key) ?: continue
-                    if (item.optString("type") == "Selector") {
+                    if (item.optString("type").equals("Selector", ignoreCase = true)) {
                         val name = item.optString("name").trim().ifEmpty { key }
                         val now = item.optString("now").trim()
                         val allArray = item.optJSONArray("all")

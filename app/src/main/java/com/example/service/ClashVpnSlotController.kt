@@ -6,8 +6,8 @@ import android.net.Uri
 
 /**
  * Starts or stops the real Android VPN slot (VpnService / TUN) of Clash Mi (and compatible
- * Mihomo clients: FlClash, Clash Meta, Karing) using their official deep-link URL schemes
- * (`clashmi://disconnect?background=true` / `clashmi://connect?background=true`) or control
+ * Mihomo clients: FlClash, Clash Meta, Karing) using Clash Mi's documented external URL scheme
+ * (`clash://disconnect?background=true` / `clash://connect?background=true`) or native control
  * activity actions.
  */
 class ClashVpnSlotController(private val context: Context) {
@@ -45,7 +45,7 @@ class ClashVpnSlotController(private val context: Context) {
 
         val (intent, label) = resolved
         val launchIntent = Intent(intent).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
 
         val launched = runCatching {
@@ -80,50 +80,44 @@ class ClashVpnSlotController(private val context: Context) {
         }
 
         return listOf(
-            // 1. Clash Mi explicit package with clashmi:// scheme
-            CandidateIntent(
-                intent = Intent(Intent.ACTION_VIEW, Uri.parse(buildSchemeUri("clashmi", command)))
-                    .setPackage(PKG_CLASH_MI)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                clientLabel = "Clash Mi",
-            ),
-            // 2. Clash Mi explicit package with clash:// scheme
+            // 1. Official Clash Mi control scheme (`clash://connect|disconnect?background=true`) targeted at Clash Mi
             CandidateIntent(
                 intent = Intent(Intent.ACTION_VIEW, Uri.parse(buildSchemeUri("clash", command)))
                     .setPackage(PKG_CLASH_MI)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 clientLabel = "Clash Mi",
             ),
-            // 3. Any handler for clashmi://
-            CandidateIntent(
-                intent = Intent(Intent.ACTION_VIEW, Uri.parse(buildSchemeUri("clashmi", command)))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                clientLabel = "Clash Mi",
-            ),
-            // 4. FlClash explicit action
+            // 2. FlClash explicit control action
             CandidateIntent(
                 intent = Intent(flClashAction)
                     .setPackage(PKG_FLCLASH)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 clientLabel = "FlClash",
             ),
-            // 5. Clash Meta for Android explicit action
+            // 3. Clash Meta for Android explicit control action
             CandidateIntent(
                 intent = Intent(clashMetaAction)
                     .setPackage(PKG_CLASH_META)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 clientLabel = "Clash Meta",
             ),
-            // 6. Any handler for clash://
+            // 4. Generic `clash://connect|disconnect?background=true` (matches forks/alternatives)
             CandidateIntent(
                 intent = Intent(Intent.ACTION_VIEW, Uri.parse(buildSchemeUri("clash", command)))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                clientLabel = "Clash",
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                clientLabel = "Clash Mi",
             ),
-            // 7. Karing fallback
+            // 5. Fallback `clashmi://` explicit package
+            CandidateIntent(
+                intent = Intent(Intent.ACTION_VIEW, Uri.parse(buildSchemeUri("clashmi", command)))
+                    .setPackage(PKG_CLASH_MI)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                clientLabel = "Clash Mi",
+            ),
+            // 6. Karing fallback
             CandidateIntent(
                 intent = Intent(Intent.ACTION_VIEW, Uri.parse(buildSchemeUri("karing", command)))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 clientLabel = "Karing",
             ),
         )

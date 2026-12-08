@@ -32,6 +32,7 @@ import com.example.network.GitHubUpdateChecker
 import com.example.network.NetworkInspector
 import com.example.service.ClashAutoSwitchController
 import com.example.service.MonitoringService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -302,46 +303,54 @@ class MonitorViewModel(
 
     fun connectAndLoadClashGroups(apiUrl: String, secret: String) {
         viewModelScope.launch {
-            val sanitizedUrl = ClashMiSettings.sanitizeApiUrl(apiUrl)
-            val trimmedSecret = secret.trim()
-            if (!ClashMiSettings.isValidApiUrl(sanitizedUrl)) {
-                _clashConnectionState.value = ClashConnectionUiState.Error("Некорректный API URL")
-                return@launch
-            }
-            settingsStore.updateClashApiUrl(sanitizedUrl)
-            settingsStore.updateClashSecret(trimmedSecret)
-            _clashConnectionState.value = ClashConnectionUiState.Loading
-
-            when (val versionRes = clashApiClient.fetchVersion(sanitizedUrl, trimmedSecret)) {
-                is ClashMiApiClient.ApiResult.Failure -> {
-                    _clashConnectionState.value = ClashConnectionUiState.Error(versionRes.message)
+            try {
+                val sanitizedUrl = ClashMiSettings.sanitizeApiUrl(apiUrl)
+                val cleanSecret = ClashMiSettings.sanitizeSecret(secret)
+                if (!ClashMiSettings.isValidApiUrl(sanitizedUrl)) {
+                    _clashConnectionState.value = ClashConnectionUiState.Error("Некорректный API URL")
+                    return@launch
                 }
-                is ClashMiApiClient.ApiResult.Success -> {
-                    when (val proxiesRes = clashApiClient.fetchSelectorGroups(sanitizedUrl, trimmedSecret)) {
-                        is ClashMiApiClient.ApiResult.Failure -> {
-                            _clashConnectionState.value = ClashConnectionUiState.Error(proxiesRes.message)
-                        }
-                        is ClashMiApiClient.ApiResult.Success -> {
-                            _clashConnectionState.value = ClashConnectionUiState.Connected(
-                                version = versionRes.data,
-                                groups = proxiesRes.data,
-                            )
+                settingsStore.updateClashApiUrl(sanitizedUrl)
+                settingsStore.updateClashSecret(cleanSecret)
+                _clashConnectionState.value = ClashConnectionUiState.Loading
+
+                when (val versionRes = clashApiClient.fetchVersion(sanitizedUrl, cleanSecret)) {
+                    is ClashMiApiClient.ApiResult.Failure -> {
+                        _clashConnectionState.value = ClashConnectionUiState.Error(versionRes.message)
+                    }
+                    is ClashMiApiClient.ApiResult.Success -> {
+                        when (val proxiesRes = clashApiClient.fetchSelectorGroups(sanitizedUrl, cleanSecret)) {
+                            is ClashMiApiClient.ApiResult.Failure -> {
+                                _clashConnectionState.value = ClashConnectionUiState.Error(proxiesRes.message)
+                            }
+                            is ClashMiApiClient.ApiResult.Success -> {
+                                _clashConnectionState.value = ClashConnectionUiState.Connected(
+                                    version = versionRes.data,
+                                    groups = proxiesRes.data,
+                                )
+                            }
                         }
                     }
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                _clashConnectionState.value = ClashConnectionUiState.Error(
+                    t.localizedMessage?.takeIf { it.isNotBlank() } ?: t.javaClass.simpleName
+                )
             }
         }
     }
 
     fun switchClashManually(targetMode: ClashMode) {
         viewModelScope.launch {
-            clashController.switchManually(targetMode)
+            runCatching { clashController.switchManually(targetMode) }
         }
     }
 
     fun startClashVpnSlotManually() {
         viewModelScope.launch {
-            clashController.startVpnSlotManually()
+            runCatching { clashController.startVpnSlotManually() }
         }
     }
 

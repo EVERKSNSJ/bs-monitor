@@ -62,6 +62,13 @@ data class ClashMiSettings(
             }
         }
 
+        fun sanitizeSecret(raw: String): String {
+            return raw
+                .replace("\r", "")
+                .replace("\n", "")
+                .trim()
+        }
+
         fun sanitizeApiUrl(raw: String): String {
             val trimmed = raw.trim().trimEnd('/')
             if (trimmed.isEmpty()) return DEFAULT_API_URL

@@ -166,7 +166,7 @@
     <string name="clash_wifi_disable_vpn_desc">На домашнем Wi-Fi полностью выключает слот VPN (или переводит в Direct), а на мобильном интернете сразу включает обратно.</string>
     <string name="clash_wifi_mode_stop_slot">Выключать слот VPN</string>
     <string name="clash_wifi_mode_direct_api">Режим Direct (API)</string>
-    <string name="clash_wifi_slot_hint">Полностью останавливает VpnService (ключ VPN исчезает, батарея не тратится) через clashmi://disconnect?background=true и включает обратно через clashmi://connect?background=true. В Clash Mi включите: Настройки → Вызов по URL-схеме. Если система ограничивает автозапуск из фона, в уведомлении появится кнопка «Выкл/Вкл VPN».</string>
+    <string name="clash_wifi_slot_hint">Полностью останавливает VpnService (ключ VPN исчезает, батарея не тратится) через clash://disconnect?background=true и включает обратно через clash://connect?background=true. На Xiaomi/HyperOS при ограничении фонового запуска на уведомлении появится кнопка «Выкл/Вкл VPN».</string>
     <string name="clash_test_normal">Тест: Обычный</string>
     <string name="clash_test_whitelist">Тест: БС</string>
     <string name="clash_test_direct">Тест: Без VPN (Direct)</string>
