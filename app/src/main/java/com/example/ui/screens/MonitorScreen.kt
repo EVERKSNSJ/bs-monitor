@@ -95,6 +95,7 @@ fun MonitorScreen(
     onToggleMonitoring: () -> Unit,
     onCheckNow: () -> Unit,
     onManualClashSwitch: (ClashMode) -> Unit,
+    onStartClashVpnSlot: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val telemetry = LocalTelemetryColors.current
@@ -202,7 +203,10 @@ fun MonitorScreen(
                     ClashMiMonitorCard(
                         runtimeState = clashRuntimeState,
                         rulesCount = clashSettings.rules.size,
+                        disableVpnOnWifi = clashSettings.disableVpnOnWifi,
+                        wifiVpnDisableMode = clashSettings.wifiVpnDisableMode,
                         onManualSwitch = onManualClashSwitch,
+                        onStartVpnSlot = onStartClashVpnSlot,
                     )
                 }
             }

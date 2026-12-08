@@ -9,6 +9,7 @@ import com.example.network.DirectProbeEngine
 import com.example.network.GitHubUpdateChecker
 import com.example.network.NetworkInspector
 import com.example.service.ClashAutoSwitchController
+import com.example.service.ClashVpnSlotController
 import com.example.service.SilentNotificationHelper
 
 class AppContainer(application: Application) {
@@ -18,9 +19,12 @@ class AppContainer(application: Application) {
     val probeEngine: DirectProbeEngine = DirectProbeEngine(networkInspector)
     val updateChecker: GitHubUpdateChecker = GitHubUpdateChecker()
     val clashApiClient: ClashMiApiClient = ClashMiApiClient()
+    val clashVpnSlotController: ClashVpnSlotController = ClashVpnSlotController(application)
     val clashAutoSwitchController: ClashAutoSwitchController = ClashAutoSwitchController(
         settingsStore = settingsStore,
         apiClient = clashApiClient,
+        vpnSlotController = clashVpnSlotController,
+        networkInspector = networkInspector,
     )
     val notificationHelper: SilentNotificationHelper = SilentNotificationHelper(application)
     val repository: MonitorRepository = MonitorRepository(

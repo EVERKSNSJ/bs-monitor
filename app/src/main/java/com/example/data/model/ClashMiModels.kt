@@ -18,7 +18,20 @@ data class ClashSelectorGroup(
 enum class ClashMode {
     NORMAL,
     WHITELIST,
+    DIRECT_WIFI,
+    VPN_SLOT_OFF,
     STANDBY,
+}
+
+enum class WifiVpnDisableMode {
+    STOP_SLOT,
+    DIRECT_API;
+
+    companion object {
+        fun fromStored(raw: String?): WifiVpnDisableMode {
+            return entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: STOP_SLOT
+        }
+    }
 }
 
 data class ClashMiSettings(
@@ -28,6 +41,10 @@ data class ClashMiSettings(
     val debounceCount: Int = DEFAULT_DEBOUNCE_COUNT,
     val closeConnectionsOnSwitch: Boolean = true,
     val switchToNormalOnWifi: Boolean = true,
+    val disableVpnOnWifi: Boolean = false,
+    val wifiVpnDisableMode: WifiVpnDisableMode = WifiVpnDisableMode.STOP_SLOT,
+    val vpnBypassedForWifi: Boolean = false,
+    val savedCoreModeBeforeWifi: String = DEFAULT_CORE_MODE,
     val rules: List<ClashRule> = emptyList(),
 ) {
     companion object {
@@ -35,6 +52,15 @@ data class ClashMiSettings(
         const val DEFAULT_DEBOUNCE_COUNT = 2
         const val MIN_DEBOUNCE = 1
         const val MAX_DEBOUNCE = 5
+        const val DEFAULT_CORE_MODE = "rule"
+        const val DIRECT_CORE_MODE = "direct"
+
+        fun sanitizeRestoreCoreMode(raw: String?): String {
+            return when (raw?.trim()?.lowercase()) {
+                "global" -> "global"
+                else -> DEFAULT_CORE_MODE
+            }
+        }
 
         fun sanitizeApiUrl(raw: String): String {
             val trimmed = raw.trim().trimEnd('/')

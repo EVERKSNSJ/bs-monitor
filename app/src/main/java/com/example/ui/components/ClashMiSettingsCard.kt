@@ -77,6 +77,7 @@ import com.example.data.model.ClashMode
 import com.example.data.model.ClashRule
 import com.example.data.model.ClashRuntimeState
 import com.example.data.model.ClashSelectorGroup
+import com.example.data.model.WifiVpnDisableMode
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalTelemetryColors
 
@@ -96,7 +97,10 @@ fun ClashMiSettingsCard(
     onUpdateDebounce: (Int) -> Unit,
     onUpdateCloseConnections: (Boolean) -> Unit,
     onUpdateSwitchOnWifi: (Boolean) -> Unit,
+    onUpdateDisableVpnOnWifi: (Boolean) -> Unit,
+    onUpdateWifiVpnDisableMode: (WifiVpnDisableMode) -> Unit,
     onManualSwitch: (ClashMode) -> Unit,
+    onStartVpnSlot: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val telemetry = LocalTelemetryColors.current
@@ -395,6 +399,46 @@ fun ClashMiSettingsCard(
                 testTag = "clash_wifi_normal_switch",
             )
 
+            Spacer(modifier = Modifier.height(10.dp))
+
+            ClashToggleRow(
+                title = stringResource(R.string.clash_wifi_disable_vpn_title),
+                description = stringResource(R.string.clash_wifi_disable_vpn_desc),
+                checked = settings.disableVpnOnWifi,
+                onCheckedChange = onUpdateDisableVpnOnWifi,
+                testTag = "clash_wifi_disable_vpn_switch",
+            )
+
+            if (settings.disableVpnOnWifi) {
+                Spacer(modifier = Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    FilterChip(
+                        selected = settings.wifiVpnDisableMode == WifiVpnDisableMode.STOP_SLOT,
+                        onClick = { onUpdateWifiVpnDisableMode(WifiVpnDisableMode.STOP_SLOT) },
+                        label = { Text(stringResource(R.string.clash_wifi_mode_stop_slot)) },
+                        modifier = Modifier.testTag("clash_wifi_mode_stop_slot"),
+                    )
+                    FilterChip(
+                        selected = settings.wifiVpnDisableMode == WifiVpnDisableMode.DIRECT_API,
+                        onClick = { onUpdateWifiVpnDisableMode(WifiVpnDisableMode.DIRECT_API) },
+                        label = { Text(stringResource(R.string.clash_wifi_mode_direct_api)) },
+                        modifier = Modifier.testTag("clash_wifi_mode_direct_api"),
+                    )
+                }
+
+                if (settings.wifiVpnDisableMode == WifiVpnDisableMode.STOP_SLOT) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.clash_wifi_slot_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 14.dp),
                 color = MaterialTheme.colorScheme.outlineVariant,
@@ -439,6 +483,68 @@ fun ClashMiSettingsCard(
                 ) {
                     Text(
                         text = stringResource(R.string.clash_test_whitelist),
+                        style = MaterialTheme.typography.labelLarge,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            if (settings.wifiVpnDisableMode == WifiVpnDisableMode.STOP_SLOT) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = { onManualSwitch(ClashMode.VPN_SLOT_OFF) },
+                        enabled = !runtimeState.isSwitching,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("clash_test_stop_slot_button"),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.clash_test_stop_slot),
+                            style = MaterialTheme.typography.labelLarge,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onStartVpnSlot,
+                        enabled = !runtimeState.isSwitching,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("clash_test_start_slot_button"),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.clash_test_start_slot),
+                            style = MaterialTheme.typography.labelLarge,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            } else {
+                OutlinedButton(
+                    onClick = {
+                        onSaveApiConfig(apiUrlInput, secretInput)
+                        onManualSwitch(ClashMode.DIRECT_WIFI)
+                    },
+                    enabled = !runtimeState.isSwitching,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("clash_test_direct_button"),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.clash_test_direct),
                         style = MaterialTheme.typography.labelLarge,
                         textAlign = TextAlign.Center,
                     )

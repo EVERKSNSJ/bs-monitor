@@ -21,8 +21,10 @@ import com.example.data.model.ClashRule
 import com.example.data.model.ClashRuntimeState
 import com.example.data.model.MonitorLiveState
 import com.example.data.model.MonitorSettings
+import com.example.data.model.NetworkTransport
 import com.example.data.model.ReleaseUpdateInfo
 import com.example.data.model.UpdateCheckUiState
+import com.example.data.model.WifiVpnDisableMode
 import com.example.data.prefs.SettingsStore
 import com.example.network.ClashMiApiClient
 import com.example.network.DirectProbeEngine
@@ -234,7 +236,19 @@ class MonitorViewModel(
 
     // Clash Mi / Mihomo auto-switch actions
     fun updateClashEnabled(enabled: Boolean) {
-        viewModelScope.launch { settingsStore.updateClashEnabled(enabled) }
+        viewModelScope.launch {
+            settingsStore.updateClashEnabled(enabled)
+            if (!enabled) {
+                clashController.restoreVpnIfBypassed()
+            } else {
+                val clash = settingsStore.clashSettingsFlow.first()
+                if (clash.disableVpnOnWifi &&
+                    networkInspector.currentSnapshot().transport == NetworkTransport.WIFI
+                ) {
+                    checkNow()
+                }
+            }
+        }
     }
 
     fun updateClashApiConfig(apiUrl: String, secret: String) {
@@ -254,6 +268,28 @@ class MonitorViewModel(
 
     fun updateClashSwitchOnWifi(enabled: Boolean) {
         viewModelScope.launch { settingsStore.updateClashSwitchOnWifi(enabled) }
+    }
+
+    fun updateClashDisableVpnOnWifi(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsStore.updateClashDisableVpnOnWifi(enabled)
+            if (!enabled) {
+                clashController.restoreVpnIfBypassed()
+            } else {
+                val clash = settingsStore.clashSettingsFlow.first()
+                if (clash.enabled &&
+                    networkInspector.currentSnapshot().transport == NetworkTransport.WIFI
+                ) {
+                    checkNow()
+                }
+            }
+        }
+    }
+
+    fun updateClashWifiVpnDisableMode(mode: WifiVpnDisableMode) {
+        viewModelScope.launch {
+            settingsStore.updateClashWifiVpnDisableMode(mode)
+        }
     }
 
     fun addClashRule(rule: ClashRule) {
@@ -300,6 +336,12 @@ class MonitorViewModel(
     fun switchClashManually(targetMode: ClashMode) {
         viewModelScope.launch {
             clashController.switchManually(targetMode)
+        }
+    }
+
+    fun startClashVpnSlotManually() {
+        viewModelScope.launch {
+            clashController.startVpnSlotManually()
         }
     }
 

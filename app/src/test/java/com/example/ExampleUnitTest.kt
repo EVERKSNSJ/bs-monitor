@@ -4,11 +4,14 @@ import com.example.data.model.AppTheme
 import com.example.data.model.ClashMiSettings
 import com.example.data.model.ClashMode
 import com.example.data.model.MonitorSettings
+import com.example.data.model.NetworkTransport
 import com.example.data.model.WhitelistStatus
+import com.example.data.model.WifiVpnDisableMode
 import com.example.network.ClashMiApiClient
 import com.example.network.DirectProbeEngine
 import com.example.network.GitHubUpdateChecker
 import com.example.service.ClashAutoSwitchController
+import com.example.service.ClashVpnSlotController
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -220,5 +223,103 @@ class ExampleUnitTest {
             switchToNormalOnWifi = false,
         )
         assertNull(wifiNoReturn.modeToSwitchNow)
+    }
+
+    @Test
+    fun clashMiWifiVpnBypassAndRestoreLogic() {
+        assertEquals("rule", ClashMiSettings.sanitizeRestoreCoreMode(null))
+        assertEquals("rule", ClashMiSettings.sanitizeRestoreCoreMode("direct"))
+        assertEquals("rule", ClashMiSettings.sanitizeRestoreCoreMode("RULE"))
+        assertEquals("global", ClashMiSettings.sanitizeRestoreCoreMode("Global"))
+
+        // Connecting to Wi-Fi with disableVpnOnWifi=true -> immediately enable Direct mode
+        assertEquals(
+            ClashAutoSwitchController.WifiVpnAction.ENABLE_DIRECT,
+            ClashAutoSwitchController.evaluateWifiVpnBypass(
+                transport = NetworkTransport.WIFI,
+                probeStatus = WhitelistStatus.WIFI_STANDBY,
+                disableVpnOnWifi = true,
+                isCurrentlyBypassed = false,
+            ),
+        )
+
+        // Works on Wi-Fi even if mobileOnly=false (probeStatus is NO_WHITELIST on WIFI transport)
+        assertEquals(
+            ClashAutoSwitchController.WifiVpnAction.ENABLE_DIRECT,
+            ClashAutoSwitchController.evaluateWifiVpnBypass(
+                transport = NetworkTransport.WIFI,
+                probeStatus = WhitelistStatus.NO_WHITELIST,
+                disableVpnOnWifi = true,
+                isCurrentlyBypassed = false,
+            ),
+        )
+
+        // Already bypassed on Wi-Fi -> no duplicate PATCH
+        assertEquals(
+            ClashAutoSwitchController.WifiVpnAction.NONE,
+            ClashAutoSwitchController.evaluateWifiVpnBypass(
+                transport = NetworkTransport.WIFI,
+                probeStatus = WhitelistStatus.WIFI_STANDBY,
+                disableVpnOnWifi = true,
+                isCurrentlyBypassed = true,
+            ),
+        )
+
+        // Leaving Wi-Fi to mobile data -> immediately restore VPN mode
+        assertEquals(
+            ClashAutoSwitchController.WifiVpnAction.RESTORE_VPN,
+            ClashAutoSwitchController.evaluateWifiVpnBypass(
+                transport = NetworkTransport.CELLULAR,
+                probeStatus = WhitelistStatus.NO_WHITELIST,
+                disableVpnOnWifi = true,
+                isCurrentlyBypassed = true,
+            ),
+        )
+
+        // Leaving Wi-Fi to mobile data with active whitelist -> still immediately restore VPN mode
+        assertEquals(
+            ClashAutoSwitchController.WifiVpnAction.RESTORE_VPN,
+            ClashAutoSwitchController.evaluateWifiVpnBypass(
+                transport = NetworkTransport.CELLULAR,
+                probeStatus = WhitelistStatus.WHITELIST_ACTIVE,
+                disableVpnOnWifi = true,
+                isCurrentlyBypassed = true,
+            ),
+        )
+
+        // Transient NO_NETWORK while radio switches -> wait for cellular, do not flap
+        assertEquals(
+            ClashAutoSwitchController.WifiVpnAction.NONE,
+            ClashAutoSwitchController.evaluateWifiVpnBypass(
+                transport = NetworkTransport.NONE,
+                probeStatus = WhitelistStatus.NO_NETWORK,
+                disableVpnOnWifi = true,
+                isCurrentlyBypassed = true,
+            ),
+        )
+
+        // Disabling toggle while on Wi-Fi & bypassed -> restore VPN immediately
+        assertEquals(
+            ClashAutoSwitchController.WifiVpnAction.RESTORE_VPN,
+            ClashAutoSwitchController.evaluateWifiVpnBypass(
+                transport = NetworkTransport.WIFI,
+                probeStatus = WhitelistStatus.WIFI_STANDBY,
+                disableVpnOnWifi = false,
+                isCurrentlyBypassed = true,
+            ),
+        )
+
+        // Default Wi-Fi VPN disable mode is full VPN slot shutdown, and URL scheme URIs use background=true
+        assertEquals(WifiVpnDisableMode.STOP_SLOT, WifiVpnDisableMode.fromStored(null))
+        assertEquals(WifiVpnDisableMode.STOP_SLOT, WifiVpnDisableMode.fromStored("STOP_SLOT"))
+        assertEquals(WifiVpnDisableMode.DIRECT_API, WifiVpnDisableMode.fromStored("DIRECT_API"))
+        assertEquals(
+            "clashmi://disconnect?background=true",
+            ClashVpnSlotController.buildSchemeUri("clashmi", "disconnect"),
+        )
+        assertEquals(
+            "clashmi://connect?background=true",
+            ClashVpnSlotController.buildSchemeUri("clashmi", "connect"),
+        )
     }
 }

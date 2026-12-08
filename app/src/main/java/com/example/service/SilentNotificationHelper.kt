@@ -18,6 +18,12 @@ import java.util.Locale
 
 class SilentNotificationHelper(private val context: Context) {
 
+    data class VpnQuickAction(
+        val label: String,
+        val intent: Intent,
+        val expectSlotActiveAfterTap: Boolean,
+    )
+
     private val notificationManager =
         context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
@@ -53,7 +59,10 @@ class SilentNotificationHelper(private val context: Context) {
         )
     }
 
-    fun buildStatusNotification(result: ProbeResult): Notification {
+    fun buildStatusNotification(
+        result: ProbeResult,
+        vpnQuickAction: VpnQuickAction? = null,
+    ): Notification {
         ensureSilentChannel()
 
         val title = when (result.status) {
@@ -91,12 +100,16 @@ class SilentNotificationHelper(private val context: Context) {
                 title = title,
                 text = bodyParts.joinToString(" · "),
                 timestampMs = result.timestampMs,
+                vpnQuickAction = vpnQuickAction,
             ).build()
         )
     }
 
-    fun postSilentUpdate(result: ProbeResult) {
-        notificationManager.notify(NOTIFICATION_ID, buildStatusNotification(result))
+    fun postSilentUpdate(
+        result: ProbeResult,
+        vpnQuickAction: VpnQuickAction? = null,
+    ) {
+        notificationManager.notify(NOTIFICATION_ID, buildStatusNotification(result, vpnQuickAction))
     }
 
     fun postStartingNotification() {
@@ -115,6 +128,7 @@ class SilentNotificationHelper(private val context: Context) {
         title: String,
         text: String,
         timestampMs: Long,
+        vpnQuickAction: VpnQuickAction? = null,
     ): NotificationCompat.Builder {
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -156,7 +170,7 @@ class SilentNotificationHelper(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        return NotificationCompat.Builder(context, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(smallIcon)
             .setContentTitle(title)
             .setContentText(text)
@@ -175,6 +189,18 @@ class SilentNotificationHelper(private val context: Context) {
             .setWhen(timestampMs)
             .setShowWhen(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+
+        if (vpnQuickAction != null) {
+            val vpnPendingIntent = PendingIntent.getActivity(
+                context,
+                4,
+                vpnQuickAction.intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            builder.addAction(0, vpnQuickAction.label, vpnPendingIntent)
+        }
+
+        return builder
             .addAction(
                 0,
                 context.getString(R.string.notif_action_check_now),

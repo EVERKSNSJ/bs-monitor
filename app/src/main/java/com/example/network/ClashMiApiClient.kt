@@ -76,6 +76,37 @@ class ClashMiApiClient {
         }
     }
 
+    suspend fun fetchCoreMode(apiUrl: String, secret: String): ApiResult<String> =
+        withContext(Dispatchers.IO) {
+            val base = ClashMiSettings.sanitizeApiUrl(apiUrl)
+            val request = buildRequest("$base/configs", secret).get().build()
+            execute(request) { body ->
+                val mode = parseCoreModeJson(body)
+                if (mode != null) {
+                    ApiResult.Success(mode)
+                } else {
+                    ApiResult.Failure("Некорректный ответ /configs")
+                }
+            }
+        }
+
+    suspend fun setCoreMode(
+        apiUrl: String,
+        secret: String,
+        mode: String,
+    ): ApiResult<Unit> = withContext(Dispatchers.IO) {
+        val base = ClashMiSettings.sanitizeApiUrl(apiUrl)
+        val normalizedMode = mode.trim().lowercase()
+        val payload = JSONObject().put("mode", normalizedMode).toString()
+        val requestBody = payload.toRequestBody(JSON_MEDIA_TYPE)
+        val request = buildRequest("$base/configs", secret)
+            .patch(requestBody)
+            .build()
+        execute(request) {
+            ApiResult.Success(Unit)
+        }
+    }
+
     suspend fun closeAllConnections(apiUrl: String, secret: String): ApiResult<Unit> =
         withContext(Dispatchers.IO) {
             val base = ClashMiSettings.sanitizeApiUrl(apiUrl)
@@ -135,6 +166,14 @@ class ClashMiApiClient {
                 val json = JSONObject(body)
                 val version = json.optString("version").trim()
                 version.ifEmpty { null }
+            }.getOrNull()
+        }
+
+        fun parseCoreModeJson(body: String): String? {
+            return runCatching {
+                val json = JSONObject(body)
+                val mode = json.optString("mode").trim().lowercase()
+                mode.ifEmpty { null }
             }.getOrNull()
         }
 

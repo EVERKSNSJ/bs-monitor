@@ -239,6 +239,7 @@ fun BsMonitorApp(
                             onToggleMonitoring = ::handleToggleMonitoring,
                             onCheckNow = viewModel::checkNow,
                             onManualClashSwitch = viewModel::switchClashManually,
+                            onStartClashVpnSlot = viewModel::startClashVpnSlotManually,
                         )
 
                         AppTab.HISTORY -> HistoryScreen(
@@ -275,7 +276,10 @@ fun BsMonitorApp(
                             onUpdateClashDebounce = viewModel::updateClashDebounceCount,
                             onUpdateClashCloseConnections = viewModel::updateClashCloseConnections,
                             onUpdateClashSwitchOnWifi = viewModel::updateClashSwitchOnWifi,
+                            onUpdateClashDisableVpnOnWifi = viewModel::updateClashDisableVpnOnWifi,
+                            onUpdateClashWifiVpnDisableMode = viewModel::updateClashWifiVpnDisableMode,
                             onManualClashSwitch = viewModel::switchClashManually,
+                            onStartClashVpnSlot = viewModel::startClashVpnSlotManually,
                         )
                     }
                 }

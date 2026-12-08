@@ -12,6 +12,7 @@ import com.example.data.model.AppTheme
 import com.example.data.model.ClashMiSettings
 import com.example.data.model.ClashRule
 import com.example.data.model.MonitorSettings
+import com.example.data.model.WifiVpnDisableMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -38,6 +39,10 @@ class SettingsStore(private val context: Context) {
         val CLASH_DEBOUNCE_COUNT = intPreferencesKey("clash_debounce_count")
         val CLASH_CLOSE_CONNECTIONS = booleanPreferencesKey("clash_close_connections")
         val CLASH_SWITCH_WIFI = booleanPreferencesKey("clash_switch_wifi")
+        val CLASH_DISABLE_VPN_ON_WIFI = booleanPreferencesKey("clash_disable_vpn_on_wifi")
+        val CLASH_WIFI_VPN_DISABLE_MODE = stringPreferencesKey("clash_wifi_vpn_disable_mode")
+        val CLASH_VPN_BYPASSED_FOR_WIFI = booleanPreferencesKey("clash_vpn_bypassed_for_wifi")
+        val CLASH_SAVED_CORE_MODE = stringPreferencesKey("clash_saved_core_mode")
         val CLASH_RULES_JSON = stringPreferencesKey("clash_rules_json")
     }
 
@@ -65,6 +70,10 @@ class SettingsStore(private val context: Context) {
                 .coerceIn(ClashMiSettings.MIN_DEBOUNCE, ClashMiSettings.MAX_DEBOUNCE),
             closeConnectionsOnSwitch = prefs[Keys.CLASH_CLOSE_CONNECTIONS] ?: true,
             switchToNormalOnWifi = prefs[Keys.CLASH_SWITCH_WIFI] ?: true,
+            disableVpnOnWifi = prefs[Keys.CLASH_DISABLE_VPN_ON_WIFI] ?: false,
+            wifiVpnDisableMode = WifiVpnDisableMode.fromStored(prefs[Keys.CLASH_WIFI_VPN_DISABLE_MODE]),
+            vpnBypassedForWifi = prefs[Keys.CLASH_VPN_BYPASSED_FOR_WIFI] ?: false,
+            savedCoreModeBeforeWifi = ClashMiSettings.sanitizeRestoreCoreMode(prefs[Keys.CLASH_SAVED_CORE_MODE]),
             rules = ClashMiSettings.decodeRulesJson(prefs[Keys.CLASH_RULES_JSON]),
         )
     }
@@ -150,6 +159,26 @@ class SettingsStore(private val context: Context) {
 
     suspend fun updateClashSwitchOnWifi(enabled: Boolean) {
         context.monitorDataStore.edit { it[Keys.CLASH_SWITCH_WIFI] = enabled }
+    }
+
+    suspend fun updateClashDisableVpnOnWifi(enabled: Boolean) {
+        context.monitorDataStore.edit { it[Keys.CLASH_DISABLE_VPN_ON_WIFI] = enabled }
+    }
+
+    suspend fun updateClashWifiVpnDisableMode(mode: WifiVpnDisableMode) {
+        context.monitorDataStore.edit { it[Keys.CLASH_WIFI_VPN_DISABLE_MODE] = mode.name }
+    }
+
+    suspend fun updateClashWifiBypassState(
+        bypassed: Boolean,
+        savedCoreMode: String? = null,
+    ) {
+        context.monitorDataStore.edit { prefs ->
+            prefs[Keys.CLASH_VPN_BYPASSED_FOR_WIFI] = bypassed
+            if (savedCoreMode != null) {
+                prefs[Keys.CLASH_SAVED_CORE_MODE] = ClashMiSettings.sanitizeRestoreCoreMode(savedCoreMode)
+            }
+        }
     }
 
     suspend fun addClashRule(rule: ClashRule) {

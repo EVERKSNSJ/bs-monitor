@@ -162,12 +162,25 @@
     <string name="clash_close_conns_desc">Вызывать DELETE /connections, чтобы оборвать зависшие сокеты после переключения.</string>
     <string name="clash_wifi_normal_title">Возвращать обычный режим на Wi-Fi</string>
     <string name="clash_wifi_normal_desc">Сразу переключать группы на обычный узел при подключении к Wi-Fi.</string>
+    <string name="clash_wifi_disable_vpn_title">Автоотключение VPN на Wi-Fi</string>
+    <string name="clash_wifi_disable_vpn_desc">На домашнем Wi-Fi полностью выключает слот VPN (или переводит в Direct), а на мобильном интернете сразу включает обратно.</string>
+    <string name="clash_wifi_mode_stop_slot">Выключать слот VPN</string>
+    <string name="clash_wifi_mode_direct_api">Режим Direct (API)</string>
+    <string name="clash_wifi_slot_hint">Полностью останавливает VpnService (ключ VPN исчезает, батарея не тратится) через clashmi://disconnect?background=true и включает обратно через clashmi://connect?background=true. В Clash Mi включите: Настройки → Вызов по URL-схеме. Если система ограничивает автозапуск из фона, в уведомлении появится кнопка «Выкл/Вкл VPN».</string>
     <string name="clash_test_normal">Тест: Обычный</string>
     <string name="clash_test_whitelist">Тест: БС</string>
+    <string name="clash_test_direct">Тест: Без VPN (Direct)</string>
+    <string name="clash_test_stop_slot">Выкл слот VPN</string>
+    <string name="clash_test_start_slot">Вкл слот VPN</string>
     <string name="clash_quick_normal">Обычный</string>
     <string name="clash_quick_whitelist">Режим БС</string>
+    <string name="clash_quick_direct">Без VPN (Direct)</string>
+    <string name="clash_quick_stop_slot">Выкл VPN</string>
+    <string name="clash_quick_start_slot">Вкл VPN</string>
     <string name="clash_mode_normal">Обычный режим</string>
     <string name="clash_mode_whitelist">Режим БС</string>
+    <string name="clash_mode_direct_wifi">Без VPN (Direct)</string>
+    <string name="clash_mode_vpn_slot_off">Слот VPN выкл</string>
     <string name="clash_mode_standby">Ожидание триггера</string>
     <string name="clash_last_switch_label">Последнее переключение</string>
     <string name="clash_guide_title">Как включить External Controller</string>

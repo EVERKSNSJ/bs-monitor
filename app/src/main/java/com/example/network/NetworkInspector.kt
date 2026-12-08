@@ -6,6 +6,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import com.example.data.model.NetworkSnapshot
 import com.example.data.model.NetworkTransport
+import java.net.NetworkInterface
 
 class NetworkInspector(context: Context) {
 
@@ -29,6 +30,31 @@ class NetworkInspector(context: Context) {
             isVpnActiveForApp = isVpnForApp,
             hasCellularInterface = hasCellular,
         )
+    }
+
+    @Suppress("DEPRECATION")
+    fun isAnyVpnSlotActive(): Boolean {
+        val activeCaps = connectivityManager.activeNetwork?.let { connectivityManager.getNetworkCapabilities(it) }
+        if (activeCaps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) {
+            return true
+        }
+        val networks = runCatching { connectivityManager.allNetworks }.getOrDefault(emptyArray())
+        val hasVpnNetwork = networks.any { network ->
+            connectivityManager.getNetworkCapabilities(network)
+                ?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+        }
+        if (hasVpnNetwork) return true
+
+        // Fallback for split-tunneled UID: inspect active TUN interface presence
+        return runCatching {
+            val interfaces = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+            interfaces.any { iface ->
+                iface.isUp && (
+                    iface.name.startsWith("tun", ignoreCase = true) ||
+                        iface.name.startsWith("ppp", ignoreCase = true)
+                    )
+            }
+        }.getOrDefault(false)
     }
 
     @Suppress("DEPRECATION")

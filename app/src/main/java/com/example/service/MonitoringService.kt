@@ -79,7 +79,10 @@ class MonitoringService : Service() {
                 if (monitoringJob?.isActive == true) {
                     val lastResult = repository.liveState.value.lastResult
                     if (lastResult != null) {
-                        notificationHelper.postSilentUpdate(lastResult)
+                        notificationHelper.postSilentUpdate(
+                            result = lastResult,
+                            vpnQuickAction = clashController.pendingVpnQuickAction.value,
+                        )
                     } else {
                         notificationHelper.postStartingNotification()
                     }
@@ -159,9 +162,14 @@ class MonitoringService : Service() {
             val result = probeEngine.runProbe(settings)
             repository.recordProbeResult(result)
             repository.updateNetworkSnapshot(networkInspector.currentSnapshot())
-            notificationHelper.postSilentUpdate(result)
+            val actionBefore = clashController.pendingVpnQuickAction.value
+            notificationHelper.postSilentUpdate(result, actionBefore)
             BsMonitorTileService.requestTileSync(this)
             clashController.onProbeResult(result)
+            val actionAfter = clashController.pendingVpnQuickAction.value
+            if (actionAfter != actionBefore) {
+                notificationHelper.postSilentUpdate(result, actionAfter)
+            }
         }
     }
 

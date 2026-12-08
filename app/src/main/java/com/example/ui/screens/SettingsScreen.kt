@@ -76,6 +76,7 @@ import com.example.data.model.ClashRule
 import com.example.data.model.ClashRuntimeState
 import com.example.data.model.MonitorSettings
 import com.example.data.model.UpdateCheckUiState
+import com.example.data.model.WifiVpnDisableMode
 import com.example.network.GitHubUpdateChecker
 import com.example.ui.components.ClashMiSettingsCard
 import com.example.ui.theme.AlabasterBackground
@@ -125,7 +126,10 @@ fun SettingsScreen(
     onUpdateClashDebounce: (Int) -> Unit,
     onUpdateClashCloseConnections: (Boolean) -> Unit,
     onUpdateClashSwitchOnWifi: (Boolean) -> Unit,
+    onUpdateClashDisableVpnOnWifi: (Boolean) -> Unit,
+    onUpdateClashWifiVpnDisableMode: (WifiVpnDisableMode) -> Unit,
     onManualClashSwitch: (ClashMode) -> Unit,
+    onStartClashVpnSlot: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val focusManager = LocalFocusManager.current
@@ -653,7 +657,10 @@ fun SettingsScreen(
                     onUpdateDebounce = onUpdateClashDebounce,
                     onUpdateCloseConnections = onUpdateClashCloseConnections,
                     onUpdateSwitchOnWifi = onUpdateClashSwitchOnWifi,
+                    onUpdateDisableVpnOnWifi = onUpdateClashDisableVpnOnWifi,
+                    onUpdateWifiVpnDisableMode = onUpdateClashWifiVpnDisableMode,
                     onManualSwitch = onManualClashSwitch,
+                    onStartVpnSlot = onStartClashVpnSlot,
                 )
             }
 
