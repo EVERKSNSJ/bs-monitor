@@ -12,6 +12,7 @@ import com.example.network.DirectProbeEngine
 import com.example.network.GitHubUpdateChecker
 import com.example.service.ClashAutoSwitchController
 import com.example.service.ClashVpnSlotController
+import com.example.service.MonitoringService
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -341,5 +342,88 @@ class ExampleUnitTest {
             secret = "abc",
         )
         assertNull(invalidUrlReq)
+    }
+
+    @Test
+    fun mobileFollowUpCheckSchedulingLogic() {
+        assertEquals(3_000L, MonitoringService.FOLLOW_UP_MOBILE_CHECK_DELAY_MS)
+
+        // Switching from Wi-Fi to mobile internet schedules Check #2 after 3s
+        assertTrue(
+            MonitoringService.shouldScheduleMobileFollowUpCheck(
+                previousTransport = NetworkTransport.WIFI,
+                currentTransport = NetworkTransport.CELLULAR,
+                vpnRestoredThisCycle = true,
+                isFollowUpCycle = false,
+            )
+        )
+
+        // Transitioning Wi-Fi -> brief NONE -> CELLULAR still schedules Check #2
+        assertTrue(
+            MonitoringService.shouldScheduleMobileFollowUpCheck(
+                previousTransport = NetworkTransport.NONE,
+                currentTransport = NetworkTransport.CELLULAR,
+                vpnRestoredThisCycle = false,
+                isFollowUpCycle = false,
+            )
+        )
+
+        // First probe starting on mobile internet schedules Check #2
+        assertTrue(
+            MonitoringService.shouldScheduleMobileFollowUpCheck(
+                previousTransport = null,
+                currentTransport = NetworkTransport.CELLULAR,
+                vpnRestoredThisCycle = false,
+                isFollowUpCycle = false,
+            )
+        )
+
+        // Already on mobile internet, but Clash VPN slot was just restored -> schedules Check #2
+        assertTrue(
+            MonitoringService.shouldScheduleMobileFollowUpCheck(
+                previousTransport = NetworkTransport.CELLULAR,
+                currentTransport = NetworkTransport.CELLULAR,
+                vpnRestoredThisCycle = true,
+                isFollowUpCycle = false,
+            )
+        )
+
+        // Follow-up cycle itself must NEVER trigger another 3s check (prevents loop)
+        assertFalse(
+            MonitoringService.shouldScheduleMobileFollowUpCheck(
+                previousTransport = NetworkTransport.WIFI,
+                currentTransport = NetworkTransport.CELLULAR,
+                vpnRestoredThisCycle = true,
+                isFollowUpCycle = true,
+            )
+        )
+
+        // Routine mobile checks without transport change or VPN restore do not re-trigger 3s delay
+        assertFalse(
+            MonitoringService.shouldScheduleMobileFollowUpCheck(
+                previousTransport = NetworkTransport.CELLULAR,
+                currentTransport = NetworkTransport.CELLULAR,
+                vpnRestoredThisCycle = false,
+                isFollowUpCycle = false,
+            )
+        )
+
+        // Switching to Wi-Fi or losing network does not schedule mobile follow-up
+        assertFalse(
+            MonitoringService.shouldScheduleMobileFollowUpCheck(
+                previousTransport = NetworkTransport.CELLULAR,
+                currentTransport = NetworkTransport.WIFI,
+                vpnRestoredThisCycle = false,
+                isFollowUpCycle = false,
+            )
+        )
+        assertFalse(
+            MonitoringService.shouldScheduleMobileFollowUpCheck(
+                previousTransport = NetworkTransport.WIFI,
+                currentTransport = NetworkTransport.NONE,
+                vpnRestoredThisCycle = false,
+                isFollowUpCycle = false,
+            )
+        )
     }
 }

@@ -1,8 +1,10 @@
 package com.example.service
 
+import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import com.example.MainActivity
 
 /**
  * Starts or stops the real Android VPN slot (VpnService / TUN) of Clash Mi (and compatible
@@ -22,6 +24,22 @@ class ClashVpnSlotController(private val context: Context) {
     fun triggerDisconnect(): TriggerResult = triggerAction(connect = false)
 
     fun triggerConnect(): TriggerResult = triggerAction(connect = true)
+
+    fun bringAppToFront(): Boolean {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_NO_ANIMATION,
+            )
+        }
+        val options = ActivityOptions.makeCustomAnimation(context, 0, 0).toBundle()
+        return runCatching {
+            context.startActivity(intent, options)
+            true
+        }.getOrDefault(false)
+    }
 
     fun resolveIntent(connect: Boolean): Pair<Intent, String>? {
         val pm = context.packageManager
@@ -45,11 +63,17 @@ class ClashVpnSlotController(private val context: Context) {
 
         val (intent, label) = resolved
         val launchIntent = Intent(intent).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_NO_ANIMATION or
+                    Intent.FLAG_ACTIVITY_NO_USER_ACTION,
+            )
         }
+        val options = ActivityOptions.makeCustomAnimation(context, 0, 0).toBundle()
 
         val launched = runCatching {
-            context.startActivity(launchIntent)
+            context.startActivity(launchIntent, options)
             true
         }.getOrDefault(false)
 

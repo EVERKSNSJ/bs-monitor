@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import com.example.BsMonitorApplication
 import com.example.data.MonitorRepository
 import com.example.data.model.MonitorSettings
+import com.example.data.model.NetworkTransport
 import com.example.network.DirectProbeEngine
 import com.example.network.NetworkInspector
 import kotlinx.coroutines.CoroutineScope
@@ -43,6 +44,13 @@ class MonitoringService : Service() {
 
     private var monitoringJob: Job? = null
     private var networkCallbackRegistered = false
+    @Volatile
+    private var ignoreVpnChangeUntilMs: Long = 0L
+
+    private data class ProbeCycleSummary(
+        val probeTransport: NetworkTransport,
+        val vpnStartedOrRestored: Boolean,
+    )
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
@@ -138,25 +146,53 @@ class MonitoringService : Service() {
         }
 
         monitoringJob = serviceScope.launch {
+            var isFollowUpCycle = false
             while (isActive) {
                 val settings = repository.settingsFlow.first()
-                executeProbeCycle(settings)
+                val transportBeforeCycle = networkInspector.currentSnapshot().transport
+                val previousTransport = repository.liveState.value.lastResult?.transport
 
-                val waitMs = settings.intervalSeconds.coerceIn(15, 600) * 1_000L
+                val cycleSummary = executeProbeCycle(settings)
+                val scheduleFollowUp = shouldScheduleMobileFollowUpCheck(
+                    previousTransport = previousTransport,
+                    currentTransport = cycleSummary.probeTransport,
+                    vpnRestoredThisCycle = cycleSummary.vpnStartedOrRestored,
+                    isFollowUpCycle = isFollowUpCycle,
+                )
+
+                // Drain wake signals triggered by our own VPN slot start/stop during executeProbeCycle
+                while (wakeTrigger.tryReceive().isSuccess) {}
+                val transportAfterCycle = networkInspector.currentSnapshot().transport
+
+                val waitMs = when {
+                    transportAfterCycle != transportBeforeCycle -> 0L
+                    scheduleFollowUp -> FOLLOW_UP_MOBILE_CHECK_DELAY_MS
+                    else -> settings.intervalSeconds.coerceIn(15, 600) * 1_000L
+                }
+
+                if (waitMs == 0L) {
+                    isFollowUpCycle = false
+                    continue
+                }
+
+                isFollowUpCycle = scheduleFollowUp
                 val nextAt = System.currentTimeMillis() + waitMs
                 repository.updateNextCheckAt(nextAt)
 
-                // Wait for the configured interval, or wake immediately if user taps "Check now"
-                // or switches network transport.
-                withTimeoutOrNull(waitMs) {
+                // Wait for the configured interval (or 3s mobile follow-up), or wake immediately
+                // if user taps "Check now" or switches network transport.
+                val wokenEarly = withTimeoutOrNull(waitMs) {
                     wakeTrigger.receive()
+                } != null
+                if (wokenEarly) {
+                    isFollowUpCycle = false
                 }
             }
         }
     }
 
-    private suspend fun executeProbeCycle(settings: MonitorSettings) {
-        probeMutex.withLock {
+    private suspend fun executeProbeCycle(settings: MonitorSettings): ProbeCycleSummary {
+        return probeMutex.withLock {
             repository.updateNetworkSnapshot(networkInspector.currentSnapshot())
             repository.setCheckingNow(true)
             val result = probeEngine.runProbe(settings)
@@ -165,11 +201,19 @@ class MonitoringService : Service() {
             val actionBefore = clashController.pendingVpnQuickAction.value
             notificationHelper.postSilentUpdate(result, actionBefore)
             BsMonitorTileService.requestTileSync(this)
-            clashController.onProbeResult(result)
+            val outcome = clashController.onProbeResult(result)
+            if (outcome.vpnToggled || outcome.vpnStartedOrRestored) {
+                ignoreVpnChangeUntilMs = System.currentTimeMillis() + 4_000L
+            }
+            repository.updateNetworkSnapshot(networkInspector.currentSnapshot())
             val actionAfter = clashController.pendingVpnQuickAction.value
             if (actionAfter != actionBefore) {
                 notificationHelper.postSilentUpdate(result, actionAfter)
             }
+            ProbeCycleSummary(
+                probeTransport = result.transport,
+                vpnStartedOrRestored = outcome.vpnStartedOrRestored,
+            )
         }
     }
 
@@ -178,9 +222,11 @@ class MonitoringService : Service() {
         val updated = networkInspector.currentSnapshot()
         repository.updateNetworkSnapshot(updated)
 
-        if (previous.transport != updated.transport ||
-            previous.isVpnActiveForApp != updated.isVpnActiveForApp
-        ) {
+        val transportChanged = previous.transport != updated.transport
+        val vpnChanged = previous.isVpnActiveForApp != updated.isVpnActiveForApp &&
+            System.currentTimeMillis() >= ignoreVpnChangeUntilMs
+
+        if (transportChanged || vpnChanged) {
             wakeTrigger.trySend(Unit)
         }
     }
@@ -216,6 +262,18 @@ class MonitoringService : Service() {
         const val ACTION_STOP = "com.example.action.STOP_MONITORING"
         const val ACTION_CHECK_NOW = "com.example.action.CHECK_NOW"
         const val ACTION_REPOST_NOTIFICATION = "com.example.action.REPOST_NOTIFICATION"
+        const val FOLLOW_UP_MOBILE_CHECK_DELAY_MS = 3_000L
+
+        fun shouldScheduleMobileFollowUpCheck(
+            previousTransport: NetworkTransport?,
+            currentTransport: NetworkTransport,
+            vpnRestoredThisCycle: Boolean,
+            isFollowUpCycle: Boolean,
+        ): Boolean {
+            if (isFollowUpCycle) return false
+            if (currentTransport != NetworkTransport.CELLULAR) return false
+            return previousTransport != NetworkTransport.CELLULAR || vpnRestoredThisCycle
+        }
 
         fun start(context: Context) {
             val intent = Intent(context, MonitoringService::class.java).apply {

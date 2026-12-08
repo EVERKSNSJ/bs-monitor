@@ -8,11 +8,13 @@ import com.example.network.ClashMiApiClient
 import com.example.network.DirectProbeEngine
 import com.example.network.GitHubUpdateChecker
 import com.example.network.NetworkInspector
+import com.example.service.AppForegroundTracker
 import com.example.service.ClashAutoSwitchController
 import com.example.service.ClashVpnSlotController
 import com.example.service.SilentNotificationHelper
 
 class AppContainer(application: Application) {
+    val appForegroundTracker: AppForegroundTracker = AppForegroundTracker()
     val database: AppDatabase = AppDatabase.getInstance(application)
     val settingsStore: SettingsStore = SettingsStore(application)
     val networkInspector: NetworkInspector = NetworkInspector(application)
@@ -25,12 +27,17 @@ class AppContainer(application: Application) {
         apiClient = clashApiClient,
         vpnSlotController = clashVpnSlotController,
         networkInspector = networkInspector,
+        appForegroundTracker = appForegroundTracker,
     )
     val notificationHelper: SilentNotificationHelper = SilentNotificationHelper(application)
     val repository: MonitorRepository = MonitorRepository(
         checkLogDao = database.checkLogDao(),
         settingsStore = settingsStore,
     )
+
+    init {
+        application.registerActivityLifecycleCallbacks(appForegroundTracker)
+    }
 }
 
 class BsMonitorApplication : Application() {

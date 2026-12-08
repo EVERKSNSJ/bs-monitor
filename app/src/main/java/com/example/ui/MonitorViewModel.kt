@@ -33,6 +33,8 @@ import com.example.network.NetworkInspector
 import com.example.service.ClashAutoSwitchController
 import com.example.service.MonitoringService
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -84,6 +86,7 @@ class MonitorViewModel(
     val activeUpdatePrompt: StateFlow<ReleaseUpdateInfo?> = _activeUpdatePrompt.asStateFlow()
 
     private var didAutoCheckUpdates = false
+    private var manualFollowUpJob: Job? = null
 
     private val uiNetworkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) = refreshNetworkSnapshot()
@@ -168,18 +171,46 @@ class MonitorViewModel(
 
     fun checkNow() {
         if (liveState.value.isServiceRunning) {
+            manualFollowUpJob?.cancel()
             MonitoringService.checkNow(getApplication())
         } else {
-            viewModelScope.launch {
-                repository.updateNetworkSnapshot(networkInspector.currentSnapshot())
-                repository.setCheckingNow(true)
-                val currentSettings = repository.settingsFlow.first()
-                val result = probeEngine.runProbe(currentSettings)
-                repository.recordProbeResult(result)
-                repository.updateNetworkSnapshot(networkInspector.currentSnapshot())
-                clashController.onProbeResult(result)
+            manualFollowUpJob?.cancel()
+            manualFollowUpJob = viewModelScope.launch {
+                val previousTransport = liveState.value.lastResult?.transport
+                val (result, outcome) = executeSingleManualProbe()
+                val shouldFollowUp = MonitoringService.shouldScheduleMobileFollowUpCheck(
+                    previousTransport = previousTransport,
+                    currentTransport = result.transport,
+                    vpnRestoredThisCycle = outcome.vpnStartedOrRestored,
+                    isFollowUpCycle = false,
+                )
+                if (shouldFollowUp) {
+                    val nextAt = System.currentTimeMillis() + MonitoringService.FOLLOW_UP_MOBILE_CHECK_DELAY_MS
+                    repository.updateNextCheckAt(nextAt)
+                    try {
+                        delay(MonitoringService.FOLLOW_UP_MOBILE_CHECK_DELAY_MS)
+                        if (!liveState.value.isServiceRunning) {
+                            executeSingleManualProbe()
+                        }
+                    } finally {
+                        if (!liveState.value.isServiceRunning) {
+                            repository.updateNextCheckAt(null)
+                        }
+                    }
+                }
             }
         }
+    }
+
+    private suspend fun executeSingleManualProbe(): Pair<com.example.data.model.ProbeResult, ClashAutoSwitchController.ProbeOutcome> {
+        repository.updateNetworkSnapshot(networkInspector.currentSnapshot())
+        repository.setCheckingNow(true)
+        val currentSettings = repository.settingsFlow.first()
+        val result = probeEngine.runProbe(currentSettings)
+        repository.recordProbeResult(result)
+        repository.updateNetworkSnapshot(networkInspector.currentSnapshot())
+        val outcome = clashController.onProbeResult(result)
+        return result to outcome
     }
 
     // Core monitor settings
