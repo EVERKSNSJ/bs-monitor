@@ -64,10 +64,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.CheckLogEntity
+import com.example.data.model.ClashMiSettings
+import com.example.data.model.ClashMode
+import com.example.data.model.ClashRuntimeState
 import com.example.data.model.MonitorLiveState
 import com.example.data.model.MonitorSettings
 import com.example.data.model.NetworkTransport
 import com.example.data.model.WhitelistStatus
+import com.example.ui.components.ClashMiMonitorCard
 import com.example.ui.components.RecentTimelineCard
 import com.example.ui.components.SignalRadarIndicator
 import com.example.ui.components.SilentNotificationPreviewCard
@@ -83,11 +87,14 @@ import kotlinx.coroutines.delay
 fun MonitorScreen(
     liveState: MonitorLiveState,
     settings: MonitorSettings,
+    clashSettings: ClashMiSettings,
+    clashRuntimeState: ClashRuntimeState,
     recentLogs: List<CheckLogEntity>,
     needsNotificationPermission: Boolean,
     onRequestNotificationPermission: () -> Unit,
     onToggleMonitoring: () -> Unit,
     onCheckNow: () -> Unit,
+    onManualClashSwitch: (ClashMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val telemetry = LocalTelemetryColors.current
@@ -187,6 +194,17 @@ fun MonitorScreen(
                     baselineDetail = liveState.lastResult?.baselineDetail,
                     countdownText = countdownText,
                 )
+            }
+
+            // Clash Mi Compact Status Card (visible only when Clash Mi auto-switch is enabled)
+            if (clashSettings.enabled) {
+                item(key = "clash_mi_monitor_card") {
+                    ClashMiMonitorCard(
+                        runtimeState = clashRuntimeState,
+                        rulesCount = clashSettings.rules.size,
+                        onManualSwitch = onManualClashSwitch,
+                    )
+                }
             }
 
             // Silent Notification Live Preview

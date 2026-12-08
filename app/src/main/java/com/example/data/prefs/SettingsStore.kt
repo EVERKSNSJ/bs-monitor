@@ -9,6 +9,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.AppTheme
+import com.example.data.model.ClashMiSettings
+import com.example.data.model.ClashRule
 import com.example.data.model.MonitorSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -30,6 +32,13 @@ class SettingsStore(private val context: Context) {
         val APP_THEME = stringPreferencesKey("app_theme")
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
         val SKIPPED_UPDATE_TAG = stringPreferencesKey("skipped_update_tag")
+        val CLASH_ENABLED = booleanPreferencesKey("clash_enabled")
+        val CLASH_API_URL = stringPreferencesKey("clash_api_url")
+        val CLASH_SECRET = stringPreferencesKey("clash_secret")
+        val CLASH_DEBOUNCE_COUNT = intPreferencesKey("clash_debounce_count")
+        val CLASH_CLOSE_CONNECTIONS = booleanPreferencesKey("clash_close_connections")
+        val CLASH_SWITCH_WIFI = booleanPreferencesKey("clash_switch_wifi")
+        val CLASH_RULES_JSON = stringPreferencesKey("clash_rules_json")
     }
 
     val settingsFlow: Flow<MonitorSettings> = context.monitorDataStore.data.map { prefs ->
@@ -44,6 +53,19 @@ class SettingsStore(private val context: Context) {
             appTheme = AppTheme.fromStored(prefs[Keys.APP_THEME]),
             autoCheckUpdates = prefs[Keys.AUTO_CHECK_UPDATES] ?: true,
             skippedUpdateTag = prefs[Keys.SKIPPED_UPDATE_TAG],
+        )
+    }
+
+    val clashSettingsFlow: Flow<ClashMiSettings> = context.monitorDataStore.data.map { prefs ->
+        ClashMiSettings(
+            enabled = prefs[Keys.CLASH_ENABLED] ?: false,
+            apiUrl = prefs[Keys.CLASH_API_URL] ?: ClashMiSettings.DEFAULT_API_URL,
+            secret = prefs[Keys.CLASH_SECRET] ?: "",
+            debounceCount = (prefs[Keys.CLASH_DEBOUNCE_COUNT] ?: ClashMiSettings.DEFAULT_DEBOUNCE_COUNT)
+                .coerceIn(ClashMiSettings.MIN_DEBOUNCE, ClashMiSettings.MAX_DEBOUNCE),
+            closeConnectionsOnSwitch = prefs[Keys.CLASH_CLOSE_CONNECTIONS] ?: true,
+            switchToNormalOnWifi = prefs[Keys.CLASH_SWITCH_WIFI] ?: true,
+            rules = ClashMiSettings.decodeRulesJson(prefs[Keys.CLASH_RULES_JSON]),
         )
     }
 
@@ -98,6 +120,57 @@ class SettingsStore(private val context: Context) {
             } else {
                 prefs[Keys.SKIPPED_UPDATE_TAG] = tag
             }
+        }
+    }
+
+    suspend fun updateClashEnabled(enabled: Boolean) {
+        context.monitorDataStore.edit { it[Keys.CLASH_ENABLED] = enabled }
+    }
+
+    suspend fun updateClashApiUrl(rawUrl: String) {
+        if (ClashMiSettings.isValidApiUrl(rawUrl)) {
+            context.monitorDataStore.edit {
+                it[Keys.CLASH_API_URL] = ClashMiSettings.sanitizeApiUrl(rawUrl)
+            }
+        }
+    }
+
+    suspend fun updateClashSecret(secret: String) {
+        context.monitorDataStore.edit { it[Keys.CLASH_SECRET] = secret.trim() }
+    }
+
+    suspend fun updateClashDebounceCount(count: Int) {
+        val clamped = count.coerceIn(ClashMiSettings.MIN_DEBOUNCE, ClashMiSettings.MAX_DEBOUNCE)
+        context.monitorDataStore.edit { it[Keys.CLASH_DEBOUNCE_COUNT] = clamped }
+    }
+
+    suspend fun updateClashCloseConnections(enabled: Boolean) {
+        context.monitorDataStore.edit { it[Keys.CLASH_CLOSE_CONNECTIONS] = enabled }
+    }
+
+    suspend fun updateClashSwitchOnWifi(enabled: Boolean) {
+        context.monitorDataStore.edit { it[Keys.CLASH_SWITCH_WIFI] = enabled }
+    }
+
+    suspend fun addClashRule(rule: ClashRule) {
+        val group = rule.groupName.trim()
+        val normal = rule.normalProxy.trim()
+        val whitelist = rule.whitelistProxy.trim()
+        if (group.isEmpty() || normal.isEmpty() || whitelist.isEmpty()) return
+
+        context.monitorDataStore.edit { prefs ->
+            val current = ClashMiSettings.decodeRulesJson(prefs[Keys.CLASH_RULES_JSON])
+            val updated = current.filterNot { it.groupName.equals(group, ignoreCase = true) } +
+                ClashRule(group, normal, whitelist)
+            prefs[Keys.CLASH_RULES_JSON] = ClashMiSettings.encodeRulesJson(updated)
+        }
+    }
+
+    suspend fun removeClashRule(groupName: String) {
+        context.monitorDataStore.edit { prefs ->
+            val current = ClashMiSettings.decodeRulesJson(prefs[Keys.CLASH_RULES_JSON])
+            val updated = current.filterNot { it.groupName == groupName }
+            prefs[Keys.CLASH_RULES_JSON] = ClashMiSettings.encodeRulesJson(updated)
         }
     }
 }

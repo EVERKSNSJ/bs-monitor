@@ -14,13 +14,21 @@ import com.example.BuildConfig
 import com.example.data.MonitorRepository
 import com.example.data.local.CheckLogEntity
 import com.example.data.model.AppTheme
+import com.example.data.model.ClashConnectionUiState
+import com.example.data.model.ClashMiSettings
+import com.example.data.model.ClashMode
+import com.example.data.model.ClashRule
+import com.example.data.model.ClashRuntimeState
 import com.example.data.model.MonitorLiveState
 import com.example.data.model.MonitorSettings
 import com.example.data.model.ReleaseUpdateInfo
 import com.example.data.model.UpdateCheckUiState
+import com.example.data.prefs.SettingsStore
+import com.example.network.ClashMiApiClient
 import com.example.network.DirectProbeEngine
 import com.example.network.GitHubUpdateChecker
 import com.example.network.NetworkInspector
+import com.example.service.ClashAutoSwitchController
 import com.example.service.MonitoringService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -33,9 +41,12 @@ import kotlinx.coroutines.launch
 class MonitorViewModel(
     application: Application,
     private val repository: MonitorRepository,
+    private val settingsStore: SettingsStore,
     private val probeEngine: DirectProbeEngine,
     private val networkInspector: NetworkInspector,
     private val updateChecker: GitHubUpdateChecker,
+    private val clashApiClient: ClashMiApiClient,
+    private val clashController: ClashAutoSwitchController,
 ) : AndroidViewModel(application) {
 
     val liveState: StateFlow<MonitorLiveState> = repository.liveState
@@ -45,6 +56,17 @@ class MonitorViewModel(
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = MonitorSettings(),
     )
+
+    val clashSettings: StateFlow<ClashMiSettings> = settingsStore.clashSettingsFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = ClashMiSettings(),
+    )
+
+    val clashRuntimeState: StateFlow<ClashRuntimeState> = clashController.runtimeState
+
+    private val _clashConnectionState = MutableStateFlow<ClashConnectionUiState>(ClashConnectionUiState.Idle)
+    val clashConnectionState: StateFlow<ClashConnectionUiState> = _clashConnectionState.asStateFlow()
 
     val recentLogs: StateFlow<List<CheckLogEntity>> = repository.recentLogsFlow.stateIn(
         scope = viewModelScope,
@@ -103,21 +125,15 @@ class MonitorViewModel(
                     if (isNewer && (manual || !isSkipped)) {
                         _updateState.value = UpdateCheckUiState.Available(release)
                         _activeUpdatePrompt.value = release
-                    } else {
-                        if (manual) {
-                            _updateState.value = UpdateCheckUiState.UpToDate
-                        }
-                    }
-                }
-                GitHubUpdateChecker.FetchResult.NoReleasesYet -> {
-                    if (manual) {
+                    } else if (manual) {
                         _updateState.value = UpdateCheckUiState.UpToDate
                     }
                 }
+                GitHubUpdateChecker.FetchResult.NoReleasesYet -> {
+                    if (manual) _updateState.value = UpdateCheckUiState.UpToDate
+                }
                 is GitHubUpdateChecker.FetchResult.Failure -> {
-                    if (manual) {
-                        _updateState.value = UpdateCheckUiState.Error(result.reason)
-                    }
+                    if (manual) _updateState.value = UpdateCheckUiState.Error(result.reason)
                 }
             }
         }
@@ -158,79 +174,132 @@ class MonitorViewModel(
                 val result = probeEngine.runProbe(currentSettings)
                 repository.recordProbeResult(result)
                 repository.updateNetworkSnapshot(networkInspector.currentSnapshot())
+                clashController.onProbeResult(result)
             }
         }
     }
 
+    // Core monitor settings
     fun updateTargetHost(host: String) {
         viewModelScope.launch {
             repository.updateTargetHost(host)
-            if (liveState.value.isServiceRunning) {
-                MonitoringService.checkNow(getApplication())
-            }
+            if (liveState.value.isServiceRunning) MonitoringService.checkNow(getApplication())
         }
     }
 
     fun updateBaselineHost(host: String) {
         viewModelScope.launch {
             repository.updateBaselineHost(host)
-            if (liveState.value.isServiceRunning) {
-                MonitoringService.checkNow(getApplication())
-            }
+            if (liveState.value.isServiceRunning) MonitoringService.checkNow(getApplication())
         }
     }
 
     fun updateIntervalSeconds(seconds: Int) {
         viewModelScope.launch {
             repository.updateIntervalSeconds(seconds)
-            if (liveState.value.isServiceRunning) {
-                MonitoringService.checkNow(getApplication())
-            }
+            if (liveState.value.isServiceRunning) MonitoringService.checkNow(getApplication())
         }
     }
 
     fun updateTimeoutSeconds(seconds: Int) {
-        viewModelScope.launch {
-            repository.updateTimeoutSeconds(seconds)
-        }
+        viewModelScope.launch { repository.updateTimeoutSeconds(seconds) }
     }
 
     fun updateMobileOnly(enabled: Boolean) {
         viewModelScope.launch {
             repository.updateMobileOnly(enabled)
-            if (liveState.value.isServiceRunning) {
-                MonitoringService.checkNow(getApplication())
-            }
+            if (liveState.value.isServiceRunning) MonitoringService.checkNow(getApplication())
         }
     }
 
     fun updateAutoStartOnBoot(enabled: Boolean) {
-        viewModelScope.launch {
-            repository.updateAutoStartOnBoot(enabled)
-        }
+        viewModelScope.launch { repository.updateAutoStartOnBoot(enabled) }
     }
 
     fun updateLoggingEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            repository.updateLoggingEnabled(enabled)
-        }
+        viewModelScope.launch { repository.updateLoggingEnabled(enabled) }
     }
 
     fun updateAppTheme(theme: AppTheme) {
-        viewModelScope.launch {
-            repository.updateAppTheme(theme)
-        }
+        viewModelScope.launch { repository.updateAppTheme(theme) }
     }
 
     fun updateAutoCheckUpdates(enabled: Boolean) {
-        viewModelScope.launch {
-            repository.updateAutoCheckUpdates(enabled)
-        }
+        viewModelScope.launch { repository.updateAutoCheckUpdates(enabled) }
     }
 
     fun clearHistory() {
+        viewModelScope.launch { repository.clearHistory() }
+    }
+
+    // Clash Mi / Mihomo auto-switch actions
+    fun updateClashEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.updateClashEnabled(enabled) }
+    }
+
+    fun updateClashApiConfig(apiUrl: String, secret: String) {
         viewModelScope.launch {
-            repository.clearHistory()
+            settingsStore.updateClashApiUrl(apiUrl)
+            settingsStore.updateClashSecret(secret)
+        }
+    }
+
+    fun updateClashDebounceCount(count: Int) {
+        viewModelScope.launch { settingsStore.updateClashDebounceCount(count) }
+    }
+
+    fun updateClashCloseConnections(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.updateClashCloseConnections(enabled) }
+    }
+
+    fun updateClashSwitchOnWifi(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.updateClashSwitchOnWifi(enabled) }
+    }
+
+    fun addClashRule(rule: ClashRule) {
+        viewModelScope.launch { settingsStore.addClashRule(rule) }
+    }
+
+    fun removeClashRule(groupName: String) {
+        viewModelScope.launch { settingsStore.removeClashRule(groupName) }
+    }
+
+    fun connectAndLoadClashGroups(apiUrl: String, secret: String) {
+        viewModelScope.launch {
+            val sanitizedUrl = ClashMiSettings.sanitizeApiUrl(apiUrl)
+            val trimmedSecret = secret.trim()
+            if (!ClashMiSettings.isValidApiUrl(sanitizedUrl)) {
+                _clashConnectionState.value = ClashConnectionUiState.Error("Некорректный API URL")
+                return@launch
+            }
+            settingsStore.updateClashApiUrl(sanitizedUrl)
+            settingsStore.updateClashSecret(trimmedSecret)
+            _clashConnectionState.value = ClashConnectionUiState.Loading
+
+            when (val versionRes = clashApiClient.fetchVersion(sanitizedUrl, trimmedSecret)) {
+                is ClashMiApiClient.ApiResult.Failure -> {
+                    _clashConnectionState.value = ClashConnectionUiState.Error(versionRes.message)
+                }
+                is ClashMiApiClient.ApiResult.Success -> {
+                    when (val proxiesRes = clashApiClient.fetchSelectorGroups(sanitizedUrl, trimmedSecret)) {
+                        is ClashMiApiClient.ApiResult.Failure -> {
+                            _clashConnectionState.value = ClashConnectionUiState.Error(proxiesRes.message)
+                        }
+                        is ClashMiApiClient.ApiResult.Success -> {
+                            _clashConnectionState.value = ClashConnectionUiState.Connected(
+                                version = versionRes.data,
+                                groups = proxiesRes.data,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun switchClashManually(targetMode: ClashMode) {
+        viewModelScope.launch {
+            clashController.switchManually(targetMode)
         }
     }
 
@@ -247,9 +316,12 @@ class MonitorViewModel(
                 MonitorViewModel(
                     application = app,
                     repository = container.repository,
+                    settingsStore = container.settingsStore,
                     probeEngine = container.probeEngine,
                     networkInspector = container.networkInspector,
                     updateChecker = container.updateChecker,
+                    clashApiClient = container.clashApiClient,
+                    clashController = container.clashAutoSwitchController,
                 )
             }
         }

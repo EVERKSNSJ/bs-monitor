@@ -39,6 +39,7 @@ class MonitoringService : Service() {
     private lateinit var probeEngine: DirectProbeEngine
     private lateinit var networkInspector: NetworkInspector
     private lateinit var notificationHelper: SilentNotificationHelper
+    private lateinit var clashController: ClashAutoSwitchController
 
     private var monitoringJob: Job? = null
     private var networkCallbackRegistered = false
@@ -64,6 +65,7 @@ class MonitoringService : Service() {
         probeEngine = container.probeEngine
         networkInspector = container.networkInspector
         notificationHelper = container.notificationHelper
+        clashController = container.clashAutoSwitchController
         notificationHelper.ensureSilentChannel()
     }
 
@@ -159,6 +161,7 @@ class MonitoringService : Service() {
             repository.updateNetworkSnapshot(networkInspector.currentSnapshot())
             notificationHelper.postSilentUpdate(result)
             BsMonitorTileService.requestTileSync(this)
+            clashController.onProbeResult(result)
         }
     }
 

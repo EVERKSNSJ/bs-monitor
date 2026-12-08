@@ -69,9 +69,15 @@ import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.model.AppTheme
+import com.example.data.model.ClashConnectionUiState
+import com.example.data.model.ClashMiSettings
+import com.example.data.model.ClashMode
+import com.example.data.model.ClashRule
+import com.example.data.model.ClashRuntimeState
 import com.example.data.model.MonitorSettings
 import com.example.data.model.UpdateCheckUiState
 import com.example.network.GitHubUpdateChecker
+import com.example.ui.components.ClashMiSettingsCard
 import com.example.ui.theme.AlabasterBackground
 import com.example.ui.theme.AmoledBackground
 import com.example.ui.theme.CharcoalBackground
@@ -95,6 +101,9 @@ fun SettingsScreen(
     settings: MonitorSettings,
     isVpnActiveForApp: Boolean,
     updateState: UpdateCheckUiState,
+    clashSettings: ClashMiSettings,
+    clashRuntimeState: ClashRuntimeState,
+    clashConnectionState: ClashConnectionUiState,
     onUpdateHost: (String) -> Unit,
     onUpdateBaselineHost: (String) -> Unit,
     onUpdateInterval: (Int) -> Unit,
@@ -108,6 +117,15 @@ fun SettingsScreen(
     onAddQuickSettingsTile: () -> Unit,
     onOpenNotificationChannelSettings: () -> Unit,
     onOpenBatterySettings: () -> Unit,
+    onUpdateClashEnabled: (Boolean) -> Unit,
+    onSaveClashApiConfig: (String, String) -> Unit,
+    onConnectClashAndLoad: (String, String) -> Unit,
+    onAddClashRule: (ClashRule) -> Unit,
+    onRemoveClashRule: (String) -> Unit,
+    onUpdateClashDebounce: (Int) -> Unit,
+    onUpdateClashCloseConnections: (Boolean) -> Unit,
+    onUpdateClashSwitchOnWifi: (Boolean) -> Unit,
+    onManualClashSwitch: (ClashMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val focusManager = LocalFocusManager.current
@@ -619,6 +637,24 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+
+            // Clash Mi / Mihomo Auto-Switch Card
+            item(key = "clash_mi_auto_switch") {
+                ClashMiSettingsCard(
+                    settings = clashSettings,
+                    runtimeState = clashRuntimeState,
+                    connectionState = clashConnectionState,
+                    onUpdateEnabled = onUpdateClashEnabled,
+                    onSaveApiConfig = onSaveClashApiConfig,
+                    onConnectAndLoad = onConnectClashAndLoad,
+                    onAddRule = onAddClashRule,
+                    onRemoveRule = onRemoveClashRule,
+                    onUpdateDebounce = onUpdateClashDebounce,
+                    onUpdateCloseConnections = onUpdateClashCloseConnections,
+                    onUpdateSwitchOnWifi = onUpdateClashSwitchOnWifi,
+                    onManualSwitch = onManualClashSwitch,
+                )
             }
 
             // GitHub Releases Updates Section

@@ -4,9 +4,11 @@ import android.app.Application
 import com.example.data.MonitorRepository
 import com.example.data.local.AppDatabase
 import com.example.data.prefs.SettingsStore
+import com.example.network.ClashMiApiClient
 import com.example.network.DirectProbeEngine
 import com.example.network.GitHubUpdateChecker
 import com.example.network.NetworkInspector
+import com.example.service.ClashAutoSwitchController
 import com.example.service.SilentNotificationHelper
 
 class AppContainer(application: Application) {
@@ -15,6 +17,11 @@ class AppContainer(application: Application) {
     val networkInspector: NetworkInspector = NetworkInspector(application)
     val probeEngine: DirectProbeEngine = DirectProbeEngine(networkInspector)
     val updateChecker: GitHubUpdateChecker = GitHubUpdateChecker()
+    val clashApiClient: ClashMiApiClient = ClashMiApiClient()
+    val clashAutoSwitchController: ClashAutoSwitchController = ClashAutoSwitchController(
+        settingsStore = settingsStore,
+        apiClient = clashApiClient,
+    )
     val notificationHelper: SilentNotificationHelper = SilentNotificationHelper(application)
     val repository: MonitorRepository = MonitorRepository(
         checkLogDao = database.checkLogDao(),

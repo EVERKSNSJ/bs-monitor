@@ -92,6 +92,9 @@ fun BsMonitorApp(
 
     val liveState by viewModel.liveState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val clashSettings by viewModel.clashSettings.collectAsStateWithLifecycle()
+    val clashRuntimeState by viewModel.clashRuntimeState.collectAsStateWithLifecycle()
+    val clashConnectionState by viewModel.clashConnectionState.collectAsStateWithLifecycle()
     val recentLogs by viewModel.recentLogs.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val activeUpdatePrompt by viewModel.activeUpdatePrompt.collectAsStateWithLifecycle()
@@ -227,12 +230,15 @@ fun BsMonitorApp(
                         AppTab.MONITOR -> MonitorScreen(
                             liveState = liveState,
                             settings = settings,
+                            clashSettings = clashSettings,
+                            clashRuntimeState = clashRuntimeState,
                             recentLogs = recentLogs,
                             needsNotificationPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                                 !hasNotificationPermission,
                             onRequestNotificationPermission = ::requestNotificationPermission,
                             onToggleMonitoring = ::handleToggleMonitoring,
                             onCheckNow = viewModel::checkNow,
+                            onManualClashSwitch = viewModel::switchClashManually,
                         )
 
                         AppTab.HISTORY -> HistoryScreen(
@@ -245,6 +251,9 @@ fun BsMonitorApp(
                             settings = settings,
                             isVpnActiveForApp = liveState.currentNetwork.isVpnActiveForApp,
                             updateState = updateState,
+                            clashSettings = clashSettings,
+                            clashRuntimeState = clashRuntimeState,
+                            clashConnectionState = clashConnectionState,
                             onUpdateHost = viewModel::updateTargetHost,
                             onUpdateBaselineHost = viewModel::updateBaselineHost,
                             onUpdateInterval = viewModel::updateIntervalSeconds,
@@ -258,6 +267,15 @@ fun BsMonitorApp(
                             onAddQuickSettingsTile = { requestAddQuickSettingsTile(context) },
                             onOpenNotificationChannelSettings = { openNotificationChannelSettings(context) },
                             onOpenBatterySettings = { openBatteryOptimizationSettings(context) },
+                            onUpdateClashEnabled = viewModel::updateClashEnabled,
+                            onSaveClashApiConfig = viewModel::updateClashApiConfig,
+                            onConnectClashAndLoad = viewModel::connectAndLoadClashGroups,
+                            onAddClashRule = viewModel::addClashRule,
+                            onRemoveClashRule = viewModel::removeClashRule,
+                            onUpdateClashDebounce = viewModel::updateClashDebounceCount,
+                            onUpdateClashCloseConnections = viewModel::updateClashCloseConnections,
+                            onUpdateClashSwitchOnWifi = viewModel::updateClashSwitchOnWifi,
+                            onManualClashSwitch = viewModel::switchClashManually,
                         )
                     }
                 }

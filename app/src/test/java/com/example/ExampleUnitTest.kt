@@ -1,12 +1,17 @@
 package com.example
 
 import com.example.data.model.AppTheme
+import com.example.data.model.ClashMiSettings
+import com.example.data.model.ClashMode
 import com.example.data.model.MonitorSettings
 import com.example.data.model.WhitelistStatus
+import com.example.network.ClashMiApiClient
 import com.example.network.DirectProbeEngine
 import com.example.network.GitHubUpdateChecker
+import com.example.service.ClashAutoSwitchController
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -112,5 +117,108 @@ class ExampleUnitTest {
                 """<a href="/EVERKSNSJ/bs-monitor/releases/download/v1.0.3/BS-Monitor-v1.0.3.apk">apk</a>"""
             ),
         )
+    }
+
+    @Test
+    fun clashMiPathEncodingAndApiUrlSanitization() {
+        assertEquals(
+            "Proxy%20Group%20%2F%20Test",
+            ClashMiApiClient.encodePathSegment("Proxy Group / Test"),
+        )
+        assertFalse(ClashMiApiClient.encodePathSegment("My Proxy Group").contains('+'))
+
+        assertEquals("http://127.0.0.1:9090", ClashMiSettings.sanitizeApiUrl(""))
+        assertEquals("http://127.0.0.1:9090", ClashMiSettings.sanitizeApiUrl("127.0.0.1:9090/"))
+        assertEquals("http://localhost:9090", ClashMiSettings.sanitizeApiUrl("http://localhost:9090///"))
+        assertTrue(ClashMiSettings.isValidApiUrl("http://127.0.0.1:9090"))
+        assertFalse(ClashMiSettings.isValidApiUrl("http://127.0.0.1:9090 bad"))
+    }
+
+    @Test
+    fun clashMiAutoSwitchDebounceAndWifiLogic() {
+        // 1st WHITELIST_ACTIVE tick with debounce=2 -> pending streak 1, no switch yet
+        val tick1 = ClashAutoSwitchController.evaluateDebounceStep(
+            probeStatus = WhitelistStatus.WHITELIST_ACTIVE,
+            currentActiveMode = ClashMode.STANDBY,
+            currentPendingMode = null,
+            currentPendingStreak = 0,
+            debounceCount = 2,
+            switchToNormalOnWifi = true,
+        )
+        assertEquals(ClashMode.WHITELIST, tick1.nextPendingMode)
+        assertEquals(1, tick1.nextPendingStreak)
+        assertNull(tick1.modeToSwitchNow)
+
+        // 2nd WHITELIST_ACTIVE tick -> triggers switch to WHITELIST
+        val tick2 = ClashAutoSwitchController.evaluateDebounceStep(
+            probeStatus = WhitelistStatus.WHITELIST_ACTIVE,
+            currentActiveMode = ClashMode.STANDBY,
+            currentPendingMode = tick1.nextPendingMode,
+            currentPendingStreak = tick1.nextPendingStreak,
+            debounceCount = 2,
+            switchToNormalOnWifi = true,
+        )
+        assertNull(tick2.nextPendingMode)
+        assertEquals(0, tick2.nextPendingStreak)
+        assertEquals(ClashMode.WHITELIST, tick2.modeToSwitchNow)
+
+        // Already in WHITELIST -> no duplicate switch
+        val alreadyActive = ClashAutoSwitchController.evaluateDebounceStep(
+            probeStatus = WhitelistStatus.WHITELIST_ACTIVE,
+            currentActiveMode = ClashMode.WHITELIST,
+            currentPendingMode = null,
+            currentPendingStreak = 0,
+            debounceCount = 2,
+            switchToNormalOnWifi = true,
+        )
+        assertNull(alreadyActive.modeToSwitchNow)
+        assertEquals(0, alreadyActive.nextPendingStreak)
+
+        // INTERNET_DOWN & NO_NETWORK -> do not switch, reset pending streak
+        val outage = ClashAutoSwitchController.evaluateDebounceStep(
+            probeStatus = WhitelistStatus.INTERNET_DOWN,
+            currentActiveMode = ClashMode.WHITELIST,
+            currentPendingMode = ClashMode.NORMAL,
+            currentPendingStreak = 1,
+            debounceCount = 2,
+            switchToNormalOnWifi = true,
+        )
+        assertNull(outage.modeToSwitchNow)
+        assertNull(outage.nextPendingMode)
+        assertEquals(0, outage.nextPendingStreak)
+
+        val noNet = ClashAutoSwitchController.evaluateDebounceStep(
+            probeStatus = WhitelistStatus.NO_NETWORK,
+            currentActiveMode = ClashMode.NORMAL,
+            currentPendingMode = ClashMode.WHITELIST,
+            currentPendingStreak = 1,
+            debounceCount = 2,
+            switchToNormalOnWifi = true,
+        )
+        assertNull(noNet.modeToSwitchNow)
+        assertEquals(0, noNet.nextPendingStreak)
+
+        // WIFI_STANDBY with switchToNormalOnWifi = true -> immediate switch to NORMAL without debounce
+        val wifiReturn = ClashAutoSwitchController.evaluateDebounceStep(
+            probeStatus = WhitelistStatus.WIFI_STANDBY,
+            currentActiveMode = ClashMode.WHITELIST,
+            currentPendingMode = null,
+            currentPendingStreak = 0,
+            debounceCount = 3,
+            switchToNormalOnWifi = true,
+        )
+        assertEquals(ClashMode.NORMAL, wifiReturn.modeToSwitchNow)
+        assertEquals(0, wifiReturn.nextPendingStreak)
+
+        // WIFI_STANDBY with switchToNormalOnWifi = false -> no switch
+        val wifiNoReturn = ClashAutoSwitchController.evaluateDebounceStep(
+            probeStatus = WhitelistStatus.WIFI_STANDBY,
+            currentActiveMode = ClashMode.WHITELIST,
+            currentPendingMode = null,
+            currentPendingStreak = 0,
+            debounceCount = 3,
+            switchToNormalOnWifi = false,
+        )
+        assertNull(wifiNoReturn.modeToSwitchNow)
     }
 }
