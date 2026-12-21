@@ -177,6 +177,7 @@
     <string name="clash_quick_direct">Без VPN (Direct)</string>
     <string name="clash_quick_stop_slot">Выкл VPN</string>
     <string name="clash_quick_start_slot">Вкл VPN</string>
+    <string name="clash_action_enable_vpn">Включить VPN</string>
     <string name="clash_mode_normal">Обычный режим</string>
     <string name="clash_mode_whitelist">Режим БС</string>
     <string name="clash_mode_direct_wifi">Без VPN (Direct)</string>

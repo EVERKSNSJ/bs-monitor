@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AltRoute
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -78,6 +79,7 @@ import com.example.data.model.ClashRule
 import com.example.data.model.ClashRuntimeState
 import com.example.data.model.ClashSelectorGroup
 import com.example.data.model.WifiVpnDisableMode
+import com.example.network.ClashMiApiClient
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalTelemetryColors
 
@@ -121,6 +123,9 @@ fun ClashMiSettingsCard(
     val loadedGroups = remember(connectionState) {
         (connectionState as? ClashConnectionUiState.Connected)?.groups.orEmpty()
     }
+    val isNoConnectionInBanner = connectionState is ClashConnectionUiState.Error &&
+        ClashMiApiClient.isNoConnectionError(connectionState.message)
+    val isNoConnectionInRuntime = ClashMiApiClient.isNoConnectionError(runtimeState.lastError)
 
     if (showAddRuleDialog) {
         AddClashRuleDialog(
@@ -295,6 +300,31 @@ fun ClashMiSettingsCard(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         )
                     }
+                    if (isNoConnectionInBanner) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        FilledTonalButton(
+                            onClick = onStartVpnSlot,
+                            enabled = !runtimeState.isSwitching,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("clash_no_connection_start_vpn_button"),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PowerSettingsNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.clash_action_enable_vpn),
+                                style = MaterialTheme.typography.labelLarge,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
                 }
                 else -> Unit
             }
@@ -444,110 +474,137 @@ fun ClashMiSettingsCard(
                 color = MaterialTheme.colorScheme.outlineVariant,
             )
 
-            // Manual test buttons
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                OutlinedButton(
-                    onClick = {
-                        onSaveApiConfig(apiUrlInput, secretInput)
-                        onManualSwitch(ClashMode.NORMAL)
-                    },
-                    enabled = !runtimeState.isSwitching,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("clash_test_normal_button"),
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.clash_test_normal),
-                        style = MaterialTheme.typography.labelLarge,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-                OutlinedButton(
-                    onClick = {
-                        onSaveApiConfig(apiUrlInput, secretInput)
-                        onManualSwitch(ClashMode.WHITELIST)
-                    },
-                    enabled = !runtimeState.isSwitching,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("clash_test_whitelist_button"),
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.clash_test_whitelist),
-                        style = MaterialTheme.typography.labelLarge,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            if (settings.wifiVpnDisableMode == WifiVpnDisableMode.STOP_SLOT) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    OutlinedButton(
-                        onClick = { onManualSwitch(ClashMode.VPN_SLOT_OFF) },
-                        enabled = !runtimeState.isSwitching,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("clash_test_stop_slot_button"),
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.clash_test_stop_slot),
-                            style = MaterialTheme.typography.labelLarge,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                    OutlinedButton(
+            // Manual test buttons (replaced by a single Enable VPN button when Clash Mi is unreachable)
+            if (!isNoConnectionInBanner) {
+                if (isNoConnectionInRuntime) {
+                    FilledTonalButton(
                         onClick = onStartVpnSlot,
                         enabled = !runtimeState.isSwitching,
                         modifier = Modifier
-                            .weight(1f)
+                            .fillMaxWidth()
                             .heightIn(min = 48.dp)
-                            .testTag("clash_test_start_slot_button"),
+                            .testTag("clash_no_connection_start_vpn_button"),
                         shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PowerSettingsNew,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = stringResource(R.string.clash_test_start_slot),
+                            text = stringResource(R.string.clash_action_enable_vpn),
                             style = MaterialTheme.typography.labelLarge,
                             textAlign = TextAlign.Center,
                         )
                     }
-                }
-            } else {
-                OutlinedButton(
-                    onClick = {
-                        onSaveApiConfig(apiUrlInput, secretInput)
-                        onManualSwitch(ClashMode.DIRECT_WIFI)
-                    },
-                    enabled = !runtimeState.isSwitching,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("clash_test_direct_button"),
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.clash_test_direct),
-                        style = MaterialTheme.typography.labelLarge,
-                        textAlign = TextAlign.Center,
-                    )
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                onSaveApiConfig(apiUrlInput, secretInput)
+                                onManualSwitch(ClashMode.NORMAL)
+                            },
+                            enabled = !runtimeState.isSwitching,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("clash_test_normal_button"),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.clash_test_normal),
+                                style = MaterialTheme.typography.labelLarge,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                onSaveApiConfig(apiUrlInput, secretInput)
+                                onManualSwitch(ClashMode.WHITELIST)
+                            },
+                            enabled = !runtimeState.isSwitching,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("clash_test_whitelist_button"),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.clash_test_whitelist),
+                                style = MaterialTheme.typography.labelLarge,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    if (settings.wifiVpnDisableMode == WifiVpnDisableMode.STOP_SLOT) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = { onManualSwitch(ClashMode.VPN_SLOT_OFF) },
+                                enabled = !runtimeState.isSwitching,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("clash_test_stop_slot_button"),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.clash_test_stop_slot),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = onStartVpnSlot,
+                                enabled = !runtimeState.isSwitching,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("clash_test_start_slot_button"),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.clash_test_start_slot),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = {
+                                onSaveApiConfig(apiUrlInput, secretInput)
+                                onManualSwitch(ClashMode.DIRECT_WIFI)
+                            },
+                            enabled = !runtimeState.isSwitching,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("clash_test_direct_button"),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.clash_test_direct),
+                                style = MaterialTheme.typography.labelLarge,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
                 }
             }
 

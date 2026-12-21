@@ -307,8 +307,8 @@ class ClashAutoSwitchController(
         }
     }
 
-    suspend fun startVpnSlotManually() {
-        switchMutex.withLock {
+    suspend fun startVpnSlotManually(): Boolean {
+        return switchMutex.withLock {
             val settings = settingsStore.clashSettingsFlow.first()
             startVpnSlotLocked(settings = settings, reasonPrefix = "Вручную")
         }

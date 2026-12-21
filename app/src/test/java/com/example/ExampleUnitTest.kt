@@ -426,4 +426,19 @@ class ExampleUnitTest {
             )
         )
     }
+
+    @Test
+    fun clashMiNoConnectionErrorDetection() {
+        assertTrue(ClashMiApiClient.isNoConnectionError("Нет связи с http://127.0.0.1:9090 (включите External Controller в Clash Mi)"))
+        assertTrue(ClashMiApiClient.isNoConnectionError("Direct (Wi-Fi): Нет связи с http://127.0.0.1:9090"))
+        assertTrue(ClashMiApiClient.isNoConnectionError("Таймаут ответа от http://127.0.0.1:9090"))
+        assertTrue(ClashMiApiClient.isNoConnectionError("Failed to connect to /127.0.0.1:9090"))
+        assertTrue(ClashMiApiClient.isNoConnectionError("recvfrom failed: ECONNREFUSED"))
+
+        assertFalse(ClashMiApiClient.isNoConnectionError(null))
+        assertFalse(ClashMiApiClient.isNoConnectionError(""))
+        assertFalse(ClashMiApiClient.isNoConnectionError("Ошибка 401: неверный Secret"))
+        assertFalse(ClashMiApiClient.isNoConnectionError("Добавьте хотя бы одно правило группы"))
+        assertFalse(ClashMiApiClient.isNoConnectionError("Не найден Clash Mi / совместимый клиент для управления слотом VPN"))
+    }
 }

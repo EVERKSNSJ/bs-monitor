@@ -381,7 +381,14 @@ class MonitorViewModel(
 
     fun startClashVpnSlotManually() {
         viewModelScope.launch {
-            runCatching { clashController.startVpnSlotManually() }
+            val started = runCatching { clashController.startVpnSlotManually() }.getOrDefault(false)
+            refreshNetworkSnapshot()
+            val connState = _clashConnectionState.value
+            if (started && connState is ClashConnectionUiState.Error &&
+                ClashMiApiClient.isNoConnectionError(connState.message)
+            ) {
+                _clashConnectionState.value = ClashConnectionUiState.Idle
+            }
         }
     }
 

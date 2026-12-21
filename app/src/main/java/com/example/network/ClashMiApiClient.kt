@@ -207,6 +207,14 @@ class ClashMiApiClient {
             return URLEncoder.encode(segment, "UTF-8").replace("+", "%20")
         }
 
+        fun isNoConnectionError(error: String?): Boolean {
+            if (error.isNullOrBlank()) return false
+            return error.contains("Нет связи с", ignoreCase = true) ||
+                error.contains("Таймаут ответа от", ignoreCase = true) ||
+                error.contains("Failed to connect", ignoreCase = true) ||
+                error.contains("ECONNREFUSED", ignoreCase = true)
+        }
+
         fun parseVersionJson(body: String): String? {
             return runCatching {
                 val json = JSONObject(body)

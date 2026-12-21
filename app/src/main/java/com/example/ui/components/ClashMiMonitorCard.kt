@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +39,7 @@ import com.example.R
 import com.example.data.model.ClashMode
 import com.example.data.model.ClashRuntimeState
 import com.example.data.model.WifiVpnDisableMode
+import com.example.network.ClashMiApiClient
 import com.example.ui.theme.LocalTelemetryColors
 
 @Composable
@@ -162,6 +164,7 @@ fun ClashMiMonitorCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            val isNoClashConnection = ClashMiApiClient.isNoConnectionError(runtimeState.lastError)
             val statusLine = when {
                 runtimeState.lastError != null -> runtimeState.lastError
                 runtimeState.lastSwitchSummary != null -> {
@@ -176,16 +179,40 @@ fun ClashMiMonitorCard(
                 text = statusLine,
                 style = MaterialTheme.typography.bodySmall,
                 color = if (runtimeState.lastError != null) telemetry.signalOffline else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
+                maxLines = if (isNoClashConnection) 3 else 2,
                 overflow = TextOverflow.Ellipsis,
             )
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+            if (isNoClashConnection) {
+                FilledTonalButton(
+                    onClick = onStartVpnSlot,
+                    enabled = !runtimeState.isSwitching,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("monitor_clash_no_connection_start_vpn_button"),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PowerSettingsNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.clash_action_enable_vpn),
+                        style = MaterialTheme.typography.labelLarge,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                 if (runtimeState.activeMode == ClashMode.NORMAL) {
                     FilledTonalButton(
                         onClick = { onManualSwitch(ClashMode.NORMAL) },
@@ -359,6 +386,7 @@ fun ClashMiMonitorCard(
                         }
                     }
                 }
+            }
             }
         }
     }
