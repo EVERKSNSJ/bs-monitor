@@ -112,7 +112,7 @@ fun ClashMiMonitorCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Clash Mi",
+                        text = "FlClashX",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

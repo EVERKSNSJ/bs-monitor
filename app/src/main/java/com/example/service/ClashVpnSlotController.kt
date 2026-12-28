@@ -3,14 +3,13 @@ package com.example.service
 import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import com.example.MainActivity
 
 /**
- * Starts or stops the real Android VPN slot (VpnService / TUN) of Clash Mi (and compatible
- * Mihomo clients: FlClash, Clash Meta, Karing) using Clash Mi's documented external URL scheme
- * (`clash://disconnect?background=true` / `clash://connect?background=true`) or native control
- * activity actions.
+ * Starts or stops the real Android VPN slot (VpnService / TUN) of FlClashX
+ * (`com.follow.clashx` / `com.follow.clashx.pre`) using its documented automation intent actions
+ * (`com.follow.clashx.action.START` / `com.follow.clashx.action.STOP`), with fallback to legacy
+ * `com.follow.clash.action.START` / `STOP` actions for compatibility with older forks and base FlClash.
  */
 class ClashVpnSlotController(private val context: Context) {
 
@@ -19,6 +18,12 @@ class ClashVpnSlotController(private val context: Context) {
         val resolvedIntent: Intent?,
         val clientLabel: String?,
         val errorMessage: String? = null,
+    )
+
+    data class ActionSpec(
+        val action: String,
+        val targetPackage: String?,
+        val clientLabel: String,
     )
 
     fun triggerDisconnect(): TriggerResult = triggerAction(connect = false)
@@ -43,10 +48,19 @@ class ClashVpnSlotController(private val context: Context) {
 
     fun resolveIntent(connect: Boolean): Pair<Intent, String>? {
         val pm = context.packageManager
-        for (candidate in buildCandidateIntents(connect)) {
-            val resolved = runCatching { pm.resolveActivity(candidate.intent, 0) }.getOrNull()
+        for (spec in buildActionSpecs(connect)) {
+            val candidateIntent = Intent(spec.action).apply {
+                if (spec.targetPackage != null) {
+                    setPackage(spec.targetPackage)
+                }
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS,
+                )
+            }
+            val resolved = runCatching { pm.resolveActivity(candidateIntent, 0) }.getOrNull()
             if (resolved != null) {
-                return candidate.intent to candidate.clientLabel
+                return candidateIntent to spec.clientLabel
             }
         }
         return null
@@ -58,13 +72,14 @@ class ClashVpnSlotController(private val context: Context) {
                 dispatched = false,
                 resolvedIntent = null,
                 clientLabel = null,
-                errorMessage = "Не найден Clash Mi / совместимый клиент для управления слотом VPN",
+                errorMessage = "Не найден FlClashX для управления слотом VPN",
             )
 
         val (intent, label) = resolved
         val launchIntent = Intent(intent).apply {
             addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP or
                     Intent.FLAG_ACTIVITY_NO_ANIMATION or
                     Intent.FLAG_ACTIVITY_NO_USER_ACTION,
@@ -85,75 +100,62 @@ class ClashVpnSlotController(private val context: Context) {
         )
     }
 
-    private data class CandidateIntent(
-        val intent: Intent,
-        val clientLabel: String,
-    )
-
-    private fun buildCandidateIntents(connect: Boolean): List<CandidateIntent> {
-        val command = if (connect) "connect" else "disconnect"
-        val flClashAction = if (connect) {
-            "com.follow.clash.action.START"
-        } else {
-            "com.follow.clash.action.STOP"
-        }
-        val clashMetaAction = if (connect) {
-            "com.github.metacubex.clash.meta.action.START_CLASH"
-        } else {
-            "com.github.metacubex.clash.meta.action.STOP_CLASH"
-        }
-
-        return listOf(
-            // 1. Official Clash Mi control scheme (`clash://connect|disconnect?background=true`) targeted at Clash Mi
-            CandidateIntent(
-                intent = Intent(Intent.ACTION_VIEW, Uri.parse(buildSchemeUri("clash", command)))
-                    .setPackage(PKG_CLASH_MI)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                clientLabel = "Clash Mi",
-            ),
-            // 2. FlClash explicit control action
-            CandidateIntent(
-                intent = Intent(flClashAction)
-                    .setPackage(PKG_FLCLASH)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                clientLabel = "FlClash",
-            ),
-            // 3. Clash Meta for Android explicit control action
-            CandidateIntent(
-                intent = Intent(clashMetaAction)
-                    .setPackage(PKG_CLASH_META)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                clientLabel = "Clash Meta",
-            ),
-            // 4. Generic `clash://connect|disconnect?background=true` (matches forks/alternatives)
-            CandidateIntent(
-                intent = Intent(Intent.ACTION_VIEW, Uri.parse(buildSchemeUri("clash", command)))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                clientLabel = "Clash Mi",
-            ),
-            // 5. Fallback `clashmi://` explicit package
-            CandidateIntent(
-                intent = Intent(Intent.ACTION_VIEW, Uri.parse(buildSchemeUri("clashmi", command)))
-                    .setPackage(PKG_CLASH_MI)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                clientLabel = "Clash Mi",
-            ),
-            // 6. Karing fallback
-            CandidateIntent(
-                intent = Intent(Intent.ACTION_VIEW, Uri.parse(buildSchemeUri("karing", command)))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                clientLabel = "Karing",
-            ),
-        )
-    }
-
     companion object {
-        const val PKG_CLASH_MI = "com.nebula.clashmi"
+        const val PKG_FLCLASHX = "com.follow.clashx"
+        const val PKG_FLCLASHX_PRE = "com.follow.clashx.pre"
         const val PKG_FLCLASH = "com.follow.clash"
-        const val PKG_CLASH_META = "com.github.metacubex.clash.meta"
 
-        fun buildSchemeUri(scheme: String, command: String): String {
-            return "$scheme://$command?background=true"
+        const val ACTION_FLCLASHX_START = "com.follow.clashx.action.START"
+        const val ACTION_FLCLASHX_STOP = "com.follow.clashx.action.STOP"
+        const val ACTION_FLCLASH_START = "com.follow.clash.action.START"
+        const val ACTION_FLCLASH_STOP = "com.follow.clash.action.STOP"
+
+        fun buildActionSpecs(connect: Boolean): List<ActionSpec> {
+            val flClashXAction = if (connect) ACTION_FLCLASHX_START else ACTION_FLCLASHX_STOP
+            val flClashAction = if (connect) ACTION_FLCLASH_START else ACTION_FLCLASH_STOP
+
+            return listOf(
+                // 1. Official FlClashX control action targeted at main release package
+                ActionSpec(
+                    action = flClashXAction,
+                    targetPackage = PKG_FLCLASHX,
+                    clientLabel = "FlClashX",
+                ),
+                // 2. FlClashX pre-release package
+                ActionSpec(
+                    action = flClashXAction,
+                    targetPackage = PKG_FLCLASHX_PRE,
+                    clientLabel = "FlClashX",
+                ),
+                // 3. Generic FlClashX action (matches renamed forks/variants)
+                ActionSpec(
+                    action = flClashXAction,
+                    targetPackage = null,
+                    clientLabel = "FlClashX",
+                ),
+                // 4. FlClashX builds keeping legacy com.follow.clash.action.* intent actions
+                ActionSpec(
+                    action = flClashAction,
+                    targetPackage = PKG_FLCLASHX,
+                    clientLabel = "FlClashX",
+                ),
+                ActionSpec(
+                    action = flClashAction,
+                    targetPackage = PKG_FLCLASHX_PRE,
+                    clientLabel = "FlClashX",
+                ),
+                // 5. Base FlClash fallback
+                ActionSpec(
+                    action = flClashAction,
+                    targetPackage = PKG_FLCLASH,
+                    clientLabel = "FlClash",
+                ),
+                ActionSpec(
+                    action = flClashAction,
+                    targetPackage = null,
+                    clientLabel = "FlClash",
+                ),
+            )
         }
     }
 }

@@ -7,7 +7,7 @@ import java.util.Collections
 
 /**
  * Tracks whether any Activity of БС Монитор is currently visible on screen so we only
- * restore MainActivity to front when Clash Mi was launched while the user was in our app.
+ * restore MainActivity to front when FlClashX was launched while the user was in our app.
  */
 class AppForegroundTracker : Application.ActivityLifecycleCallbacks {
 

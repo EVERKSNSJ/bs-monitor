@@ -310,18 +310,24 @@ class ExampleUnitTest {
             ),
         )
 
-        // Default Wi-Fi VPN disable mode is full VPN slot shutdown, and URL scheme URIs use background=true
+        // Default Wi-Fi VPN disable mode is full VPN slot shutdown, prioritizing FlClashX control intents
         assertEquals(WifiVpnDisableMode.STOP_SLOT, WifiVpnDisableMode.fromStored(null))
         assertEquals(WifiVpnDisableMode.STOP_SLOT, WifiVpnDisableMode.fromStored("STOP_SLOT"))
         assertEquals(WifiVpnDisableMode.DIRECT_API, WifiVpnDisableMode.fromStored("DIRECT_API"))
-        assertEquals(
-            "clash://disconnect?background=true",
-            ClashVpnSlotController.buildSchemeUri("clash", "disconnect"),
-        )
-        assertEquals(
-            "clash://connect?background=true",
-            ClashVpnSlotController.buildSchemeUri("clash", "connect"),
-        )
+
+        val stopSpecs = ClashVpnSlotController.buildActionSpecs(connect = false)
+        assertEquals(ClashVpnSlotController.ACTION_FLCLASHX_STOP, stopSpecs[0].action)
+        assertEquals(ClashVpnSlotController.PKG_FLCLASHX, stopSpecs[0].targetPackage)
+        assertEquals("FlClashX", stopSpecs[0].clientLabel)
+        assertEquals(ClashVpnSlotController.PKG_FLCLASHX_PRE, stopSpecs[1].targetPackage)
+        assertTrue(stopSpecs.any { it.action == ClashVpnSlotController.ACTION_FLCLASH_STOP && it.targetPackage == ClashVpnSlotController.PKG_FLCLASH })
+
+        val startSpecs = ClashVpnSlotController.buildActionSpecs(connect = true)
+        assertEquals(ClashVpnSlotController.ACTION_FLCLASHX_START, startSpecs[0].action)
+        assertEquals(ClashVpnSlotController.PKG_FLCLASHX, startSpecs[0].targetPackage)
+        assertEquals("FlClashX", startSpecs[0].clientLabel)
+        assertEquals(ClashVpnSlotController.PKG_FLCLASHX_PRE, startSpecs[1].targetPackage)
+        assertTrue(startSpecs.any { it.action == ClashVpnSlotController.ACTION_FLCLASH_START && it.targetPackage == ClashVpnSlotController.PKG_FLCLASH })
     }
 
     @Test
@@ -429,7 +435,7 @@ class ExampleUnitTest {
 
     @Test
     fun clashMiNoConnectionErrorDetection() {
-        assertTrue(ClashMiApiClient.isNoConnectionError("Нет связи с http://127.0.0.1:9090 (включите External Controller в Clash Mi)"))
+        assertTrue(ClashMiApiClient.isNoConnectionError("Нет связи с http://127.0.0.1:9090 (включите External Controller в FlClashX)"))
         assertTrue(ClashMiApiClient.isNoConnectionError("Direct (Wi-Fi): Нет связи с http://127.0.0.1:9090"))
         assertTrue(ClashMiApiClient.isNoConnectionError("Таймаут ответа от http://127.0.0.1:9090"))
         assertTrue(ClashMiApiClient.isNoConnectionError("Failed to connect to /127.0.0.1:9090"))
@@ -439,6 +445,6 @@ class ExampleUnitTest {
         assertFalse(ClashMiApiClient.isNoConnectionError(""))
         assertFalse(ClashMiApiClient.isNoConnectionError("Ошибка 401: неверный Secret"))
         assertFalse(ClashMiApiClient.isNoConnectionError("Добавьте хотя бы одно правило группы"))
-        assertFalse(ClashMiApiClient.isNoConnectionError("Не найден Clash Mi / совместимый клиент для управления слотом VPN"))
+        assertFalse(ClashMiApiClient.isNoConnectionError("Не найден FlClashX для управления слотом VPN"))
     }
 }

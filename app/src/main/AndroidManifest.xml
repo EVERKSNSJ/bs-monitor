@@ -10,33 +10,23 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <queries>
-        <package android:name="com.nebula.clashmi" />
+        <package android:name="com.follow.clashx" />
+        <package android:name="com.follow.clashx.pre" />
         <package android:name="com.follow.clash" />
-        <package android:name="com.github.metacubex.clash.meta" />
-        <package android:name="com.nebula.karing" />
         <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:scheme="clashmi" />
+            <action android:name="com.follow.clashx.action.START" />
         </intent>
         <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:scheme="clash" />
+            <action android:name="com.follow.clashx.action.STOP" />
         </intent>
         <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:scheme="karing" />
+            <action android:name="com.follow.clashx.action.TOGGLE" />
         </intent>
         <intent>
             <action android:name="com.follow.clash.action.START" />
         </intent>
         <intent>
             <action android:name="com.follow.clash.action.STOP" />
-        </intent>
-        <intent>
-            <action android:name="com.github.metacubex.clash.meta.action.START_CLASH" />
-        </intent>
-        <intent>
-            <action android:name="com.github.metacubex.clash.meta.action.STOP_CLASH" />
         </intent>
     </queries>
 

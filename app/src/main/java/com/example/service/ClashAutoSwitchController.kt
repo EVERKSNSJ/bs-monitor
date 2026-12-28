@@ -338,7 +338,7 @@ class ClashAutoSwitchController(
             )
         }
 
-        // If VPN slot is already off, just mark state cleanly without spamming Clash Mi
+        // If VPN slot is already off, just mark state cleanly without spamming FlClashX
         if (!networkInspector.isAnyVpnSlotActive()) {
             settingsStore.updateClashWifiBypassState(bypassed = true)
             _pendingVpnQuickAction.value = null
@@ -368,13 +368,13 @@ class ClashAutoSwitchController(
             _runtimeState.update {
                 it.copy(
                     isSwitching = false,
-                    lastError = trigger.errorMessage ?: "Не найден Clash Mi",
+                    lastError = trigger.errorMessage ?: "Не найден FlClashX",
                 )
             }
             return false
         }
 
-        val clientName = trigger.clientLabel ?: "Clash Mi"
+        val clientName = trigger.clientLabel ?: "FlClashX"
         settingsStore.updateClashWifiBypassState(bypassed = true)
 
         // Wait briefly to verify whether the Android VPN slot actually shut down, then restore our window
@@ -456,16 +456,16 @@ class ClashAutoSwitchController(
             _runtimeState.update {
                 it.copy(
                     isSwitching = false,
-                    lastError = trigger.errorMessage ?: "Не найден Clash Mi",
+                    lastError = trigger.errorMessage ?: "Не найден FlClashX",
                 )
             }
             return false
         }
 
-        val clientName = trigger.clientLabel ?: "Clash Mi"
+        val clientName = trigger.clientLabel ?: "FlClashX"
         settingsStore.updateClashWifiBypassState(bypassed = false)
 
-        // Wait briefly for Clash Mi VpnService to bring TUN up, then restore our window if needed
+        // Wait briefly for FlClashX VpnService to bring TUN up, then restore our window if needed
         var isActiveNow = false
         repeat(2) { attempt ->
             delay(if (attempt == 0) 450L else 500L)

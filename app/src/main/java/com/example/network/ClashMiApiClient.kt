@@ -165,7 +165,7 @@ class ClashMiApiClient {
         } catch (ce: CancellationException) {
             throw ce
         } catch (_: ConnectException) {
-            ApiResult.Failure("Нет связи с $base (включите External Controller в Clash Mi)")
+            ApiResult.Failure("Нет связи с $base (включите External Controller в FlClashX)")
         } catch (_: SocketTimeoutException) {
             ApiResult.Failure("Таймаут ответа от $base")
         } catch (t: Throwable) {

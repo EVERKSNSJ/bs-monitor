@@ -138,8 +138,8 @@
     <string name="update_status_error">Не удалось проверить обновления</string>
     <string name="update_current_version_label">Текущая версия</string>
 
-    <!-- Clash Mi / Mihomo Auto-Switch -->
-    <string name="clash_section_title">Автопереключение Clash Mi</string>
+    <!-- FlClashX / Mihomo Auto-Switch -->
+    <string name="clash_section_title">Автопереключение FlClashX</string>
     <string name="clash_enabled_title">Включить автопереключение</string>
     <string name="clash_enabled_desc">Автоматически менять узлы в Selector-группах Mihomo при появлении и снятии БС.</string>
     <string name="clash_api_url_label">API URL контроллера</string>
@@ -166,7 +166,7 @@
     <string name="clash_wifi_disable_vpn_desc">На домашнем Wi-Fi полностью выключает слот VPN (или переводит в Direct), а на мобильном интернете сразу включает обратно.</string>
     <string name="clash_wifi_mode_stop_slot">Выключать слот VPN</string>
     <string name="clash_wifi_mode_direct_api">Режим Direct (API)</string>
-    <string name="clash_wifi_slot_hint">Полностью останавливает VpnService (ключ VPN исчезает, батарея не тратится) через clash://disconnect?background=true и включает обратно через clash://connect?background=true. На Xiaomi/HyperOS при ограничении фонового запуска на уведомлении появится кнопка «Выкл/Вкл VPN».</string>
+    <string name="clash_wifi_slot_hint">Полностью останавливает VpnService FlClashX (ключ VPN исчезает, батарея не тратится) через com.follow.clashx.action.STOP и включает обратно через com.follow.clashx.action.START. На Xiaomi/HyperOS при ограничении фонового запуска на уведомлении появится кнопка «Выкл/Вкл VPN».</string>
     <string name="clash_test_normal">Тест: Обычный</string>
     <string name="clash_test_whitelist">Тест: БС</string>
     <string name="clash_test_direct">Тест: Без VPN (Direct)</string>
@@ -185,5 +185,5 @@
     <string name="clash_mode_standby">Ожидание триггера</string>
     <string name="clash_last_switch_label">Последнее переключение</string>
     <string name="clash_guide_title">Как включить External Controller</string>
-    <string name="clash_guide_body">В настройках Clash Mi / Mihomo (YAML-профиль или раздел External Controller) задайте:\nexternal-controller: 127.0.0.1:9090\nsecret: ваш_секрет (опционально)\nЗатем нажмите «Подключиться и загрузить группы» и выберите узлы для обычного режима и режима БС.</string>
+    <string name="clash_guide_body">В настройках FlClashX / YAML-профиле Mihomo задайте:\nexternal-controller: 127.0.0.1:9090\nsecret: ваш_секрет (опционально)\nЗатем нажмите «Подключиться и загрузить группы» и выберите узлы для обычного режима и режима БС.</string>
 </resources>
