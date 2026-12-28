@@ -14,10 +14,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -29,19 +29,47 @@ jobs:
             yes | "$SDK_MANAGER" --licenses > /dev/null || true
           fi
 
+      - name: Check keystore source
+        id: ks-source
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ] || [ -f debug.keystore.base64 ] || [ -f debug.keystore ]; then
+            echo "use_cache=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "use_cache=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Restore cached debug keystore
+        if: steps.ks-source.outputs.use_cache == 'true'
+        uses: actions/cache@v4
+        with:
+          path: debug.keystore
+          key: bs-monitor-debug-keystore-v1
+
       - name: Restore stable debug keystore
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
-          if [ ! -f debug.keystore ]; then
-            if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
-              printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > debug.keystore
-            elif [ -f debug.keystore.base64 ]; then
-              tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
-            else
-              echo "::error::Missing debug.keystore.base64 and DEBUG_KEYSTORE_BASE64 secret — refusing to generate a random signing key that causes package conflicts."
-              exit 1
-            fi
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > debug.keystore
+            echo "Restored debug.keystore from DEBUG_KEYSTORE_BASE64 secret."
+          elif [ -f debug.keystore.base64 ]; then
+            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
+            echo "Restored debug.keystore from debug.keystore.base64 file."
+          elif [ -f debug.keystore ]; then
+            echo "Reusing cached debug.keystore."
+          else
+            echo "::warning::debug.keystore.base64 and DEBUG_KEYSTORE_BASE64 secret are missing — generating a keystore once and caching it across builds. Add DEBUG_KEYSTORE_BASE64 in GitHub Secrets to keep it permanently."
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
           fi
           keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA-256|SHA256" || true
 
